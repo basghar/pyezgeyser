@@ -156,6 +156,42 @@ smoothed = smoother.quick_status(status)
 `/quickStatus` and `/data` share the top and bottom filters, `current_temp` and `master_temp` follow the sensor they
 copy, `/liveData`'s temperature has its own, every read's RSSI shares one, and `raw` keeps the device's readings.
 
+### Optional temperature outlier rejection
+
+To reject brief spikes and dips before the usual smoothing, give each geyser its own smoother.
+
+```python
+from pyezgeyser import GeyserSmoother, OutlierFilter, Smoothing, TemperatureSmoothing
+
+temperature = TemperatureSmoothing(
+    outlier_filter=OutlierFilter(
+        window_seconds=30,
+        min_deviation=2.0,
+        sigma_threshold=3.0,
+        confirmation_samples=5,
+        dropout_tolerance=3.0,
+    ),
+    smooth=True,
+)
+smoother = GeyserSmoother(Smoothing(temperature=temperature))
+```
+
+The same `Smoothing` settings work with `GeyserClient(smoothing=...)`. Set `smooth=False` for outlier rejection
+alone, preserving the precision of accepted readings. The default `outlier_filter=None` keeps ordinary smoothing.
+Use `Smoothing(temperature=None)` to bypass both stages.
+
+Each sensor uses the previous 30 seconds of accepted readings. Once it has five samples, a jump must be at least
+2 °C from the last accepted reading and at least the larger of 2 °C and three scaled median absolute deviations
+from the window median. This trailing Hampel test has no lookahead. The scale factor is 1.4826.
+
+While a jump is pending, valid readings show the last accepted display value. A return to normal drops the pending
+readings. Five consecutive qualifying readings on the same side confirm a change. They enter the smoother at their
+original timestamps. The waiting time depends on polling cadence, and a sustained fault can also pass this test.
+
+An invalid sensor still reports unknown immediately and interrupts confirmation. With rejection enabled, the filter
+can resume from its private history within three seconds of the last accepted reading. Longer faults, stale history
+and explicit resets start fresh. Use the original readings and sensor flags for diagnostics.
+
 ## Discovery
 
 ```python

@@ -23,6 +23,7 @@ from pyezgeyser.parsing import (
 )
 from pyezgeyser.smoothing import (
     GeyserSmoother,
+    OutlierFilter,
     RssiFilter,
     RssiSmoothing,
     Smoothing,
@@ -132,6 +133,8 @@ def test_the_defaults_are_the_integrations() -> None:
 @pytest.mark.parametrize(
     "changes",
     [
+        {"outlier_filter": True},
+        {"smooth": 1},
         {"spike_window": 0},
         {"spike_window": 2.0},
         {"spike_window": True},
@@ -381,7 +384,14 @@ def test_at_defaults_to_the_monotonic_clock(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_the_smoother_is_exported() -> None:
-    for name in ("GeyserSmoother", "Smoothing", "TemperatureSmoothing", "RssiSmoothing", "TemperatureFilter"):
+    for name in (
+        "GeyserSmoother",
+        "OutlierFilter",
+        "Smoothing",
+        "TemperatureSmoothing",
+        "RssiSmoothing",
+        "TemperatureFilter",
+    ):
         assert name in pyezgeyser.__all__
     assert pyezgeyser.RssiFilter is RssiFilter
 
@@ -444,3 +454,123 @@ async def test_a_client_without_smoothing_returns_the_readings(geyser: tuple[int
     assert client.smoother is None
     assert (spike.top, spike.current_temp, spike.rssi) == (44.4, 44.43, -64)
     assert (data.top_temp, data.rssi) == (42.8, -61)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"window_seconds": 0},
+        {"window_seconds": float("inf")},
+        {"min_deviation": False},
+        {"min_deviation": -1},
+        {"sigma_threshold": float("nan")},
+        {"sigma_threshold": 0},
+        {"confirmation_samples": 1},
+        {"confirmation_samples": 2.5},
+        {"confirmation_samples": True},
+        {"dropout_tolerance": -1},
+        {"dropout_tolerance": float("inf")},
+    ],
+)
+def test_outlier_settings_are_checked(changes: dict[str, Any]) -> None:
+    with pytest.raises(ValueError, match=next(iter(changes))):
+        OutlierFilter(**changes)
+
+
+def _steady(*, smooth: bool = True, **changes: Any) -> TemperatureFilter:
+    sensor = TemperatureFilter(TemperatureSmoothing(smooth=smooth, outlier_filter=OutlierFilter(**changes)))
+    for i in range(20):
+        assert sensor.update(54.9, i) == 54.9
+    return sensor
+
+
+@pytest.mark.parametrize("spike", [77.7, 45.6])
+@pytest.mark.parametrize("count", [1, 2, 3, 4])
+def test_short_excursion_after_sensor_fault_never_enters_average(spike: float, count: int) -> None:
+    sensor = _steady()
+    assert sensor.update(None, 20) is None
+    assert sensor.value is None
+    for i in range(21, 21 + count):
+        assert sensor.update(spike, i) == 54.9
+    for i in range(21 + count, 60):
+        assert sensor.update(54.9, i) == 54.9
+
+
+def test_confirmation_replays_step_at_original_times() -> None:
+    sensor = _steady()
+    reference = TemperatureFilter()
+    for i in range(20):
+        reference.update(54.9, i)
+    for t in [20, 21.2, 22, 23.8]:
+        reference.update(46.0, t)
+        assert sensor.update(46.0, t) == 54.9
+    for t in [24, 25, 26, 30, 35]:
+        assert sensor.update(46.0, t) == reference.update(46.0, t)
+        assert sensor.value is not None
+        assert sensor.value < 54.9
+
+
+def test_outlier_only_preserves_precision_and_restarts_confirmation_on_reversal() -> None:
+    sensor = _steady(smooth=False, confirmation_samples=3)
+    for i, reading in enumerate((60.0, 60.0, 48.0, 48.0), 20):
+        assert sensor.update(reading, i) == 54.9
+    assert sensor.update(48.123, 24) == 48.123
+
+
+def test_fault_cancels_pending_and_duplicate_times_do_not_confirm() -> None:
+    sensor = _steady(smooth=False, confirmation_samples=2)
+    assert sensor.update(60, 20) == 54.9
+    assert sensor.update(60, 20) == 54.9
+    assert sensor.update(None, 21) is None
+    assert sensor.update(60, 22) == 54.9
+    assert sensor.update(60, 23) == 60
+
+
+def test_long_fault_staleness_and_explicit_reset_forget_reference_and_pending() -> None:
+    sensor = _steady()
+    assert sensor.update(None, 20) is None
+    assert sensor.update(77.7, 22.01) == 77.7
+    sensor = _steady()
+    assert sensor.update(77.7, 20) == 54.9
+    assert sensor.update(77.7, 51) == 77.7
+    sensor = _steady()
+    assert sensor.update(77.7, 20) == 54.9
+    sensor.reset()
+    assert sensor.update(77.7, 21) == 77.7
+
+
+def test_window_is_in_seconds_and_needs_five_recent_samples() -> None:
+    sensor = _steady(smooth=False, window_seconds=6)
+    assert sensor.update(60, 21) == 54.9
+    assert sensor.update(60, 21.1) == 60
+
+
+def test_hampel_uses_scaled_mad_and_absolute_floor() -> None:
+    sensor = _steady(smooth=False)
+    assert sensor.update(56.8, 20) == 56.8
+    for sigma, expected in [(3.0, 53.0), (2.0, 50.0)]:
+        sensor = TemperatureFilter(
+            TemperatureSmoothing(smooth=False, outlier_filter=OutlierFilter(sigma_threshold=sigma))
+        )
+        for i, value in enumerate([49, 51, 49, 51, 50]):
+            sensor.update(value, i)
+        assert sensor.update(53.0, 5) == expected
+
+
+@pytest.mark.parametrize("slope", [-0.3, 0.3])
+def test_gradual_ramps_match_standard_filter(slope: float) -> None:
+    sensor = TemperatureFilter(TemperatureSmoothing(outlier_filter=OutlierFilter()))
+    reference = TemperatureFilter()
+    for i in range(100):
+        reading = 50 + i * slope
+        assert sensor.update(reading, i) == reference.update(reading, i)
+
+
+def test_outlier_windows_are_per_sensor_and_leave_raw_readings_untouched() -> None:
+    smoother = GeyserSmoother(Smoothing(temperature=TemperatureSmoothing(smooth=False, outlier_filter=OutlierFilter())))
+    for i in range(10):
+        smoother.quick_status(quick(), i)
+    status = smoother.quick_status(quick(top=77.7, bottom=41.2, currentTemp=77.7), 10)
+    assert status.raw["top"] == 77.7
+    assert (status.top, status.current_temp, status.bottom) == (43.1, 43.1, 41.2)
+    assert smoother.live_data(live(temperature=77.7), 10).temperature == 77.7

@@ -24,9 +24,17 @@ from .models import (
     WifiStatus,
 )
 from .schedule import estimated_timer_end, next_event, preset_end, schedule_in_force
-from .smoothing import GeyserSmoother, RssiFilter, RssiSmoothing, Smoothing, TemperatureFilter, TemperatureSmoothing
+from .smoothing import (
+    GeyserSmoother,
+    OutlierFilter,
+    RssiFilter,
+    RssiSmoothing,
+    Smoothing,
+    TemperatureFilter,
+    TemperatureSmoothing,
+)
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "CloudStatus",
@@ -46,6 +54,7 @@ __all__ = [
     "LoadSheddingTracker",
     "NetworkInfo",
     "NextEvent",
+    "OutlierFilter",
     "QuickStatus",
     "RequestLimiter",
     "RequestRefused",

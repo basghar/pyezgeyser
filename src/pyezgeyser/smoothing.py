@@ -27,6 +27,31 @@ def _is_number(value: object) -> bool:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class OutlierFilter:
+    """Settings for rejecting short excursions before smoothing each temperature."""
+
+    window_seconds: float = 30.0
+    min_deviation: float = 2.0
+    sigma_threshold: float = 3.0
+    confirmation_samples: int = 5
+    dropout_tolerance: float = 3.0
+
+    def __post_init__(self) -> None:
+        for name, value in (
+            ("window_seconds", self.window_seconds),
+            ("min_deviation", self.min_deviation),
+            ("sigma_threshold", self.sigma_threshold),
+        ):
+            if not _is_number(value) or not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and positive")
+        if not _is_int(self.confirmation_samples) or self.confirmation_samples < 2:
+            raise ValueError("confirmation_samples must be a whole number of at least 2")
+        tolerance = self.dropout_tolerance
+        if not _is_number(tolerance) or not math.isfinite(tolerance) or tolerance < 0:
+            raise ValueError("dropout_tolerance must be finite and nonnegative")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class TemperatureSmoothing:
     """How tank temperatures are smoothed. The defaults are the Home Assistant integration's."""
 
@@ -38,8 +63,16 @@ class TemperatureSmoothing:
     """°C the average must move away from the smoothed value before it changes; 0 follows the average."""
     stale_after: float = 30.0
     """Seconds without a reading after which the filter starts over, instead of mixing in old readings."""
+    outlier_filter: OutlierFilter | None = None
+    """Optional trailing Hampel test and persistence check, applied before the median."""
+    smooth: bool = True
+    """Disable to pass accepted readings through without a median, average, deadband or rounding."""
 
     def __post_init__(self) -> None:
+        if self.outlier_filter is not None and not isinstance(self.outlier_filter, OutlierFilter):
+            raise ValueError("outlier_filter must be an OutlierFilter or None")
+        if not isinstance(self.smooth, bool):
+            raise ValueError("smooth must be a boolean")
         if not _is_int(self.spike_window) or self.spike_window < 1:
             raise ValueError("spike_window must be a whole number of at least 1")
         if not _is_number(self.time_constant) or not self.time_constant > 0:
@@ -80,23 +113,90 @@ class Smoothing:
     """Wi-Fi RSSI, in every model that reports it."""
 
 
+class _OutlierWindow:
+    """Keep unconfirmed jumps out of both the reference window and the downstream average."""
+
+    def __init__(self, settings: OutlierFilter) -> None:
+        self.settings = settings
+        self.history: deque[tuple[float, float]] = deque()
+        self.pending: list[tuple[float, float]] = []
+        self._pending_direction = 0
+
+    def _direction(self, reading: float) -> int:
+        # A steady ramp can move well away from the median without a sudden jump.
+        if len(self.history) < 5 or abs(reading - self.history[-1][1]) < self.settings.min_deviation:
+            return 0
+        values = [value for _, value in self.history]
+        center = statistics.median(values)
+        mad = statistics.median(abs(value - center) for value in values)
+        # Quantized readings often have zero MAD. Always require the absolute floor.
+        limit = max(self.settings.min_deviation, self.settings.sigma_threshold * 1.4826 * mad)
+        if abs(reading - center) < limit:
+            return 0
+        return 1 if reading > center else -1
+
+    def accept(self, reading: float, at: float) -> list[tuple[float, float]]:
+        """Return accepted samples in time order, including a newly confirmed step."""
+        while self.history and at - self.history[0][0] > self.settings.window_seconds:
+            self.history.popleft()
+        direction = self._direction(reading)
+        if direction:
+            if self._pending_direction != direction:
+                self.pending.clear()
+                self._pending_direction = direction
+            if not self.pending or at > self.pending[-1][0]:
+                self.pending.append((at, reading))
+            if len(self.pending) < self.settings.confirmation_samples:
+                return []
+            accepted = self.pending
+        else:
+            accepted = [(at, reading)]
+        self.pending = []
+        self.history.extend(accepted)
+        return accepted
+
+
 class TemperatureFilter:
     """One temperature's smoothed value. `value` is the latest, None before a reading or after a missing one."""
 
     def __init__(self, settings: TemperatureSmoothing = TemperatureSmoothing()) -> None:
         self._settings = settings
+        self._window = _OutlierWindow(settings.outlier_filter) if settings.outlier_filter else None
         self._recent: deque[float] = deque(maxlen=settings.spike_window)
         self._average: float | None = None
+        self._published: float | None = None
         self._at = 0.0
         self.value: float | None = None
 
     def update(self, reading: float | None, at: float) -> float | None:
         """Add the reading taken at `at` (seconds, monotonic). `None` means the sensor is not OK: unknown at once."""
-        settings = self._settings
-        if reading is None or at - self._at > settings.stale_after:
+        elapsed = at - self._at
+        window = self._window
+        if elapsed > self._settings.stale_after or (
+            (reading is None or self.value is None) and (window is None or elapsed > window.settings.dropout_tolerance)
+        ):
             self.reset()
         if reading is None:
+            if window is not None:
+                window.pending.clear()
+            self.value = None
             return None
+        # Hold the last accepted display value while a valid jump awaits confirmation.
+        # A missing reading still reports None, even when its private history survives.
+        if window is None:
+            self._accept(reading, at)
+        else:
+            for timestamp, sample in window.accept(reading, at):
+                self._accept(sample, timestamp)
+        self.value = self._published
+        return self.value
+
+    def _accept(self, reading: float, at: float) -> None:
+        settings = self._settings
+        if not settings.smooth:
+            self._at = at
+            self._published = reading
+            return
         self._recent.append(reading)
         median = statistics.median(self._recent)
         if self._average is None:
@@ -105,14 +205,16 @@ class TemperatureFilter:
             weight = 1 - math.exp(-max(at - self._at, 0.0) / settings.time_constant)
             self._average += weight * (median - self._average)
         self._at = at
-        if self.value is None or abs(self._average - self.value) >= settings.deadband:
-            self.value = round(self._average, 1)
-        return self.value
+        if self._published is None or abs(self._average - self._published) >= settings.deadband:
+            self._published = round(self._average, 1)
 
     def reset(self) -> None:
         """Forget the readings: the next one shows as it is."""
         self._recent.clear()
-        self._average = self.value = None
+        if self._window is not None:
+            self._window.history.clear()
+            self._window.pending.clear()
+        self._average = self._published = self.value = None
 
 
 class RssiFilter:
@@ -146,7 +248,7 @@ class GeyserSmoother:
     Feed it every read of one geyser, each with the time it was taken (`at`, monotonic seconds; `time.monotonic()` by
     default). Each method returns a copy with the readings smoothed; `raw` stays the device's unsmoothed body. The top
     and bottom temperatures of `/quickStatus` and `/data` share a filter each (fed only while the sensor is valid; an
-    invalid one keeps the value sent and starts its filter over), `current_temp` and `master_temp` take the smoothed
+    invalid one keeps the value sent and reports unknown), `current_temp` and `master_temp` take the smoothed
     value of the sensor they copy, `LiveData.temperature` has its own filter, and every model's RSSI shares one.
     Nothing else changes.
     """

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pyezgeyser"
-version = "0.2.1"
+version = "0.3.0"
 description = "Async Python client for ezGeyser water heaters over the local network: status, schedules and controls."
 readme = "README.md"
 license = "MIT"
