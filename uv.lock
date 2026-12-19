@@ -819,6 +819,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
+    { name = "yarl" },
 ]
 
 [package.optional-dependencies]
@@ -840,6 +841,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "aiohttp", specifier = ">=3.10" },
+    { name = "yarl", specifier = ">=1.9" },
     { name = "zeroconf", marker = "extra == 'discovery'", specifier = ">=0.136" },
 ]
 provides-extras = ["discovery"]
