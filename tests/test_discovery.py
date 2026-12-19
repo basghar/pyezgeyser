@@ -11,10 +11,10 @@ from aiohttp import web
 import pytest
 from pytest_aiohttp import AiohttpServer
 
-from pygeyser import discovery
-from pygeyser.discovery import FoundGeyser, discover_mdns, probe, scan
-from pygeyser.errors import GeyserConnectionError, GeyserResponseError, RequestRefused
-from pygeyser.models import Identity
+from pyezgeyser import discovery
+from pyezgeyser.discovery import FoundGeyser, discover_mdns, probe, scan
+from pyezgeyser.errors import GeyserConnectionError, GeyserResponseError, RequestRefused
+from pyezgeyser.models import Identity
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -241,7 +241,7 @@ async def test_probe_refuses_a_public_host_without_a_request() -> None:
 def test_discover_mdns_without_zeroconf(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "zeroconf", None)
     monkeypatch.setitem(sys.modules, "zeroconf.asyncio", None)
-    with pytest.raises(ImportError, match=r"pip install pygeyser\[discovery\]"):
+    with pytest.raises(ImportError, match=r"pip install pyezgeyser\[discovery\]"):
         asyncio.run(discover_mdns(0))
 
 

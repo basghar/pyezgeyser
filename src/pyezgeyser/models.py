@@ -4,7 +4,7 @@ Field names are this library's own; each docstring names the firmware key. Every
 `raw` (excluded from comparison and repr) so fields this library does not model are still reachable, except the
 `/wifiData` password, which is removed before any model is built.
 
-Parsing lives in `pygeyser.parsing`; these classes do no I/O.
+Parsing lives in `pyezgeyser.parsing`; these classes do no I/O.
 """
 
 from __future__ import annotations
@@ -216,7 +216,7 @@ class QuickStatus:
     hardware: str | None = None
     """`hw`: the pin descriptor, `v1` or `v2`."""
     device_clock: int | None = None
-    """`now`: device wall clock as epoch seconds (see `pygeyser.clock`); None when unsent or 0."""
+    """`now`: device wall clock as epoch seconds (see `pyezgeyser.clock`); None when unsent or 0."""
     raw: Mapping[str, Any] = _raw()
 
     @property
@@ -287,7 +287,7 @@ class LiveData:
     remaining: int = 0
     """`remainingTime`: minutes left on the timer."""
     device_clock: int | None = None
-    """`currentUnixTime`: device wall clock (see `pygeyser.clock`); None when unsent or 0."""
+    """`currentUnixTime`: device wall clock (see `pyezgeyser.clock`); None when unsent or 0."""
     raw: Mapping[str, Any] = _raw()
 
     @property
@@ -547,7 +547,7 @@ class WifiScanResult:
 class Schedule:
     """One entry of `GET /api/schedules`. Read only: schedules are edited in the vendor app, over the cloud.
 
-    Parsed leniently: a field that is missing or of the wrong kind is None, and `pygeyser.schedule.next_event` refuses
+    Parsed leniently: a field that is missing or of the wrong kind is None, and `pyezgeyser.schedule.next_event` refuses
     to guess when an enabled entry cannot be interpreted.
     """
 

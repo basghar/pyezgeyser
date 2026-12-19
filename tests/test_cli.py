@@ -13,8 +13,8 @@ from aiohttp import web
 import pytest
 from pytest_aiohttp import AiohttpServer
 
-from pygeyser import cli, discovery
-from pygeyser.cli import main, parse_args, run
+from pyezgeyser import cli, discovery
+from pyezgeyser.cli import main, parse_args, run
 
 FIXTURES = Path(__file__).parent / "fixtures"
 SECRET = "Hunter2-not-a-real-password"
@@ -370,7 +370,7 @@ async def test_a_refused_control_exits_1_without_a_traceback(
     geyser.replies["/setBoost"] = (400, "text/plain", "Invalid state")
     assert await cli_run("--yes", *geyser.argv("boost", "off")) == 1
     captured = capsys.readouterr()
-    assert captured.err.strip() == "pygeyser: 127.0.0.1 refused the change (HTTP 400)"
+    assert captured.err.strip() == "pyezgeyser: 127.0.0.1 refused the change (HTTP 400)"
     assert "Traceback" not in captured.err
     assert captured.out == ""
 
@@ -418,7 +418,7 @@ def test_help_and_version(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--help"]) == 0
     assert "discover" in capsys.readouterr().out
     assert main(["--version"]) == 0
-    assert capsys.readouterr().out.startswith("pygeyser ")
+    assert capsys.readouterr().out.startswith("pyezgeyser ")
 
 
 async def test_main_end_to_end(geyser: Geyser, capsys: pytest.CaptureFixture[str]) -> None:
@@ -473,8 +473,8 @@ async def test_discover_finds_nothing(capsys: pytest.CaptureFixture[str], monkey
 
 async def test_discover_without_zeroconf(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
     async def missing(browse_seconds: float) -> Any:
-        raise ImportError("mDNS discovery needs the optional zeroconf package: pip install pygeyser[discovery]")
+        raise ImportError("mDNS discovery needs the optional zeroconf package: pip install pyezgeyser[discovery]")
 
     monkeypatch.setattr(discovery, "discover_mdns", missing)
     assert await cli_run("discover") == 1
-    assert "pip install pygeyser[discovery]" in capsys.readouterr().err
+    assert "pip install pyezgeyser[discovery]" in capsys.readouterr().err

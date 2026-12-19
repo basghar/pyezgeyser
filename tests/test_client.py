@@ -15,10 +15,10 @@ from conftest import fixture_bytes, load_fixture
 import pytest
 from yarl import URL
 
-from pygeyser.client import GeyserClient, RequestLimiter, default_limiter
-from pygeyser.const import MAX_BODY_BYTES, PASSWORD_KEY, READ_PATHS
-from pygeyser.errors import GeyserCommandError, GeyserConnectionError, GeyserResponseError, RequestRefused
-from pygeyser.models import (
+from pyezgeyser.client import GeyserClient, RequestLimiter, default_limiter
+from pyezgeyser.const import MAX_BODY_BYTES, PASSWORD_KEY, READ_PATHS
+from pyezgeyser.errors import GeyserCommandError, GeyserConnectionError, GeyserResponseError, RequestRefused
+from pyezgeyser.models import (
     CloudStatus,
     Diagnostics,
     HeatingMode,
@@ -744,7 +744,7 @@ async def test_an_ipv4_host_is_used_directly(monkeypatch: pytest.MonkeyPatch) ->
 
 
 async def test_reads_narrow_the_read_endpoints() -> None:
-    from pygeyser.const import CLOUD_STATUS_PATH, QUICK_STATUS_PATH
+    from pyezgeyser.const import CLOUD_STATUS_PATH, QUICK_STATUS_PATH
 
     client = GeyserClient("192.168.1.50", reads={QUICK_STATUS_PATH, CLOUD_STATUS_PATH}, read_only=True)
     with pytest.raises(RequestRefused):

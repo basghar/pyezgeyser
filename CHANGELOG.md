@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-19
+
+### Changed
+
+- The PyPI package, import path and CLI are now `pyezgeyser` (repository `basghar/pyezgeyser`). v0.1.0 and v0.2.0 shipped as
+  `pygeyser`; use `pyezgeyser` from here on.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added
@@ -26,8 +33,9 @@ All notable changes to this project are documented here. The format is based on
 - Next scheduled event and timer end, following the firmware's schedule executor and its device clock.
 - Gas load shedding tracker.
 - Discovery: `probe`, `scan` of given candidates, and mDNS candidates with the `discovery` extra.
-- `pygeyser` command line tool.
+- `pyezgeyser` command line tool.
 
-[Unreleased]: https://github.com/basghar/pygeyser/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/basghar/pygeyser/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/basghar/pygeyser/releases/tag/v0.1.0
+[Unreleased]: https://github.com/basghar/pyezgeyser/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/basghar/pyezgeyser/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/basghar/pyezgeyser/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/basghar/pyezgeyser/releases/tag/v0.1.0

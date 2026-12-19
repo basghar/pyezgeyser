@@ -6,8 +6,8 @@ import itertools
 
 import pytest
 
-from pygeyser.const import TIMER_MINUTES, TIMER_TEMPERATURES
-from pygeyser.models import (
+from pyezgeyser.const import TIMER_MINUTES, TIMER_TEMPERATURES
+from pyezgeyser.models import (
     CloudStatus,
     Diagnostics,
     HeatingActivity,

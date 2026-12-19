@@ -2,9 +2,9 @@
 
 from datetime import UTC, datetime, timedelta
 
-from pygeyser.const import LOAD_SHEDDING_WAIT_MINUTES
-from pygeyser.load_shedding import STALE_AFTER, WAIT_MINUTES, LoadSheddingTracker
-from pygeyser.models import QuickStatus
+from pyezgeyser.const import LOAD_SHEDDING_WAIT_MINUTES
+from pyezgeyser.load_shedding import STALE_AFTER, WAIT_MINUTES, LoadSheddingTracker
+from pyezgeyser.models import QuickStatus
 
 START = datetime(2026, 12, 5, 8, 0, tzinfo=UTC)
 

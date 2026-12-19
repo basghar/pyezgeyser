@@ -1,6 +1,6 @@
 """The async client for one geyser, and the limiter that keeps one request in flight across the process.
 
-Every request is checked by `pygeyser.guard` before it is built, waits for the shared limiter, and is sent with the
+Every request is checked by `pyezgeyser.guard` before it is built, waits for the shared limiter, and is sent with the
 device's needs in mind: plain HTTP, `Connection: close`, `Accept-Encoding: identity`, no redirects followed, a short
 timeout, no retries and a capped body. A `.local` name is resolved here and only a local-network answer is used, so a
 name can never lead the client to a public address. No error message ever carries a response body.
@@ -95,7 +95,7 @@ def default_limiter() -> asyncio.Lock:
 class GeyserClient:
     """Talks to the geyser at `host` over its local HTTP API (firmware 1.4.0).
 
-    `host` is a private, link-local or loopback IPv4 address or a `.local` name (see `pygeyser.guard.lan_host`);
+    `host` is a private, link-local or loopback IPv4 address or a `.local` name (see `pyezgeyser.guard.lan_host`);
     anything else raises `RequestRefused` here. `port` other than 80 is allowed for loopback hosts only (tests).
 
     `session` is an `aiohttp.ClientSession` to send through; it is never closed by this client. A session with a
@@ -106,7 +106,7 @@ class GeyserClient:
     `async with`, closes it. `limiter` is the lock that keeps one request in flight; by default the running loop's
     `default_limiter()`. `timeout` (seconds) bounds each request from the moment it holds the limiter. With
     `read_only=True` the four controls raise `RequestRefused` before anything is sent, and `reads` (a subset of
-    `pygeyser.const.READ_PATHS`) narrows the read endpoints the client may request; any other read is refused the
+    `pyezgeyser.const.READ_PATHS`) narrows the read endpoints the client may request; any other read is refused the
     same way. `resolver` resolves a `.local` name instead of the system resolver (which often cannot do mDNS); only
     local-network answers are used either way. With `smoothing`, the client owns a `GeyserSmoother` (`smoother`) and
     `quick_status()`, `live_data()`, `diagnostics()`, `wifi_status()` and `network_info()` return smoothed readings;
@@ -141,7 +141,7 @@ class GeyserClient:
         if not timeout > 0:
             raise ValueError("timeout must be positive")
         if reads is not None and not set(reads) <= READ_PATHS:
-            raise ValueError("reads must be read paths from pygeyser.const.READ_PATHS")
+            raise ValueError("reads must be read paths from pyezgeyser.const.READ_PATHS")
         self._reads = frozenset(READ_PATHS if reads is None else reads)
         self._resolver = resolver
         self._smoother = GeyserSmoother(smoothing) if smoothing is not None else None
@@ -247,7 +247,7 @@ class GeyserClient:
     async def get_json(self, path: str) -> Any:
         """Any allowed read path's body as decoded JSON, with a top-level `localPassword` removed.
 
-        `path` must be one of `pygeyser.const.READ_PATHS`; anything else raises `RequestRefused` before anything is
+        `path` must be one of `pyezgeyser.const.READ_PATHS`; anything else raises `RequestRefused` before anything is
         sent. A body that is not JSON raises `GeyserResponseError`.
         """
         if path not in self._reads:

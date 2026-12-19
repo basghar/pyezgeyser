@@ -4,10 +4,10 @@ from datetime import UTC, datetime, time, timedelta, timezone
 
 import pytest
 
-from pygeyser.clock import clock_off, device_wall_clock
-from pygeyser.const import CLOCK_TOLERANCE, DEFAULT_SOURCE, DEFAULT_TARGET
-from pygeyser.models import HeatingMode, NextEvent, Schedule
-from pygeyser.schedule import (
+from pyezgeyser.clock import clock_off, device_wall_clock
+from pyezgeyser.const import CLOCK_TOLERANCE, DEFAULT_SOURCE, DEFAULT_TARGET
+from pyezgeyser.models import HeatingMode, NextEvent, Schedule
+from pyezgeyser.schedule import (
     TIMER_TOLERANCE,
     estimated_timer_end,
     next_event,

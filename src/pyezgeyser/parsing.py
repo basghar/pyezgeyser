@@ -1,4 +1,4 @@
-"""Parsers for the firmware's JSON answers: bytes or text in, a model from `pygeyser.models` out.
+"""Parsers for the firmware's JSON answers: bytes or text in, a model from `pyezgeyser.models` out.
 
 Every parser takes the body as `bytes`/`str` (JSON text) or as already decoded JSON (a mapping, or a list for
 `/api/schedules`), and raises `GeyserResponseError` for anything not shaped like the device's answer. No message ever
@@ -29,7 +29,7 @@ Strictness per endpoint:
 - `/data` as an `Identity` (`parse_identity`): only a non-blank `host` and a MAC that formats to 12 hex digits are
   required; `device`, `ver` and `hw` are None when blank or not text.
 - `/api/schedules`: the body must be a list of objects. Within an entry every field is lenient: missing or of the
-  wrong kind, it is None (or blank), so `pygeyser.schedule` can refuse to guess.
+  wrong kind, it is None (or blank), so `pyezgeyser.schedule` can refuse to guess.
 """
 
 from __future__ import annotations

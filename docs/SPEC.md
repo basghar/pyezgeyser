@@ -1,6 +1,6 @@
-# pygeyser build spec (internal, for contributors)
+# pyezgeyser build spec (internal, for contributors)
 
-`pygeyser` is the async Python client for the ezGeyser firmware's local HTTP API (firmware 1.4.0). It is the
+`pyezgeyser` is the async Python client for the ezGeyser firmware's local HTTP API (firmware 1.4.0). It is the
 library behind the Home Assistant integration `basghar/home-assistant-ezgeyser` and is modelled on the Android app
 `basghar/android-ezgeyser` (Kotlin; `data/remote`, `core/network`, `data/controls`, `data/model`).
 
@@ -45,7 +45,7 @@ Google-free plain docstrings (ruff `D` rules, see `pyproject.toml`).
 | `load_shedding.py` | Port of HA `LoadSheddingTracker` unchanged in behaviour, plus `update_from(status: QuickStatus, at, now)`. |
 | `smoothing.py` | Port of HA `smoothing.py`, configurable: `Smoothing(temperature=TemperatureSmoothing(), rssi=RssiSmoothing())` (None leaves that quantity unsmoothed), `TemperatureFilter(settings)`, `RssiFilter(settings)` with `update(reading, at)`, and `GeyserSmoother(smoothing)` with one method per read model returning a smoothed copy (`raw` untouched); one filter per quantity (top, bottom, `/liveData` temperature, RSSI), shared across endpoints. Defaults behave exactly like HA's. |
 | `discovery.py` | `probe(host, *, session=None, limiter=None) -> Identity`; `scan(candidates: Iterable[tuple[str, str]] \| Iterable[str], *, max_probes=8, timeout=8.0, skip_hosts=(), skip_macs=()) -> list[FoundGeyser]` (sequential probes, `ezgeyser`-named first, each geyser once); `discover_mdns(browse_seconds=2.0) -> list[tuple[str, str]]` using the optional `zeroconf` extra (`_http._tcp.local.`), imported lazily with a clear error if missing. Never sweeps a subnet. |
-| `cli.py` | `pygeyser HOST {status,live,diagnostics,identity,schedules,next,wifi,network,cloud,scan-result,boost,vacation,timer}`; `--json`; writes (`boost on\|off`, `vacation on\|off`, `timer set --temp 45 --minutes 60 --mode gas_only`, `timer reset`) ask for confirmation unless `--yes`. `pygeyser discover` lists mDNS candidates that probe as geysers. Never prints a password. |
+| `cli.py` | `pyezgeyser HOST {status,live,diagnostics,identity,schedules,next,wifi,network,cloud,scan-result,boost,vacation,timer}`; `--json`; writes (`boost on\|off`, `vacation on\|off`, `timer set --temp 45 --minutes 60 --mode gas_only`, `timer reset`) ask for confirmation unless `--yes`. `pyezgeyser discover` lists mDNS candidates that probe as geysers. Never prints a password. |
 | `__init__.py` | Re-exports the public API and `__version__`. |
 
 Tests: `pytest` + `pytest-aiohttp` (`aiohttp_server` on 127.0.0.1, loopback ports allowed), fixtures in

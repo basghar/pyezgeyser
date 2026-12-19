@@ -10,18 +10,18 @@ from aiohttp.test_utils import TestServer
 from conftest import fixture_bytes, load_fixture
 import pytest
 
-import pygeyser
-from pygeyser import smoothing
-from pygeyser.client import GeyserClient
-from pygeyser.models import Diagnostics, LiveData, NetworkInfo, QuickStatus, WifiStatus
-from pygeyser.parsing import (
+import pyezgeyser
+from pyezgeyser import smoothing
+from pyezgeyser.client import GeyserClient
+from pyezgeyser.models import Diagnostics, LiveData, NetworkInfo, QuickStatus, WifiStatus
+from pyezgeyser.parsing import (
     parse_diagnostics,
     parse_live_data,
     parse_network_info,
     parse_quick_status,
     parse_wifi_status,
 )
-from pygeyser.smoothing import (
+from pyezgeyser.smoothing import (
     GeyserSmoother,
     RssiFilter,
     RssiSmoothing,
@@ -382,8 +382,8 @@ def test_at_defaults_to_the_monotonic_clock(monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_the_smoother_is_exported() -> None:
     for name in ("GeyserSmoother", "Smoothing", "TemperatureSmoothing", "RssiSmoothing", "TemperatureFilter"):
-        assert name in pygeyser.__all__
-    assert pygeyser.RssiFilter is RssiFilter
+        assert name in pyezgeyser.__all__
+    assert pyezgeyser.RssiFilter is RssiFilter
 
 
 # The client.

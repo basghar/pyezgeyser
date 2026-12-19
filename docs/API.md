@@ -1,11 +1,11 @@
-# ezGeyser local API, as pygeyser uses it
+# ezGeyser local API, as pyezgeyser uses it
 
 Firmware 1.4.0 (Hybrid geyser, `hw` `v2`). The device answers plain HTTP on port 80, with no TLS, no authentication
 and `Connection: close` on every answer. Its heap is small (13 KB was the lowest free amount seen). Its own web page
 polls `/quickStatus` about once a second. It is reachable by its IP address, for example `192.168.1.50`, and as
 `ezgeyser-<MAC>.local`, for example `ezgeyser-70041D123456.local`.
 
-pygeyser sends exactly these 12 requests and nothing else:
+pyezgeyser sends exactly these 12 requests and nothing else:
 
 | Request | Client method | Model |
 |---|---|---|
@@ -54,11 +54,11 @@ Reads have no query and answer JSON. Controls are form-encoded and have no query
 
 `/quickStatus.now`, `/liveData.currentUnixTime` and `presetTimer` are the geyser's **local wall time written as if it
 were UTC epoch seconds**, not a true instant. `/data.time` formats the same value with no time zone. Decode them with
-UTC calendar fields and no conversion (`pygeyser.clock.device_wall_clock`, or a model's `device_time`); treating `now`
+UTC calendar fields and no conversion (`pyezgeyser.clock.device_wall_clock`, or a model's `device_time`); treating `now`
 as an instant in Pakistan would add five hours. A value of 0 means unsent and reads as None.
 
 `clock_off(device_seconds, now)` is true when the device clock is more than 2 minutes (`const.CLOCK_TOLERANCE`) from
-your local `now`. `pygeyser.schedule` gives no next event while it is.
+your local `now`. `pyezgeyser.schedule` gives no next event while it is.
 
 ## Reads
 
@@ -268,9 +268,9 @@ the four fields. Its `mode` writes `source` and `switchover` together:
 A timer ends at the device clock plus `timer` × 60 s and overrides vacation mode while it runs. Resetting it re-applies
 the schedule, or the defaults when no entry has started today. A timer at 0 °C holds heating off for its duration.
 
-## How pygeyser sends requests
+## How pyezgeyser sends requests
 
-- **Allow-list:** the guard (`pygeyser.guard`) accepts exactly the 12 method and path pairs above, with no query and
+- **Allow-list:** the guard (`pyezgeyser.guard`) accepts exactly the 12 method and path pairs above, with no query and
   no credentials in the URL, and refuses anything else with `RequestRefused` before it is sent. A `read_only` client
   refuses the controls too.
 - **Hosts:** RFC 1918 private, link-local or loopback IPv4 addresses, and `.local` names. A `.local` name is resolved by

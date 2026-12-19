@@ -1,6 +1,6 @@
-"""The `pygeyser` command: read a geyser, change its four controls, or find geysers on the local network.
+"""The `pyezgeyser` command: read a geyser, change its four controls, or find geysers on the local network.
 
-`pygeyser [options] HOST COMMAND` talks to one geyser; `pygeyser [options] discover` browses mDNS and lists the
+`pyezgeyser [options] HOST COMMAND` talks to one geyser; `pyezgeyser [options] discover` browses mDNS and lists the
 candidates that answer like a geyser. Every change asks for confirmation unless `--yes` is given, and is refused
 without it when there is no terminal to ask on. Errors go to stderr with exit code 1; usage errors exit with 2.
 """
@@ -45,7 +45,7 @@ from .models import (
 )
 from .schedule import estimated_timer_end, next_event, preset_end
 
-PROG = "pygeyser"
+PROG = "pyezgeyser"
 DISCOVER = "discover"
 
 _Read = Callable[[GeyserClient], Awaitable[Any]]
@@ -502,7 +502,7 @@ def _host_parser() -> argparse.ArgumentParser:
         usage=f"{PROG} [options] HOST COMMAND ...\n       {PROG} [options] {DISCOVER} [--browse-seconds S]",
         description="Read an ezGeyser water heater over the local network, or change its four controls.",
         epilog=f"`{PROG} {DISCOVER}` lists the mDNS candidates on this network that answer like a geyser "
-        "(needs the discovery extra: pip install pygeyser[discovery]).",
+        "(needs the discovery extra: pip install pyezgeyser[discovery]).",
         allow_abbrev=False,
     )
     _add_options(parser)

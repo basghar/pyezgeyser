@@ -5,7 +5,7 @@ no day set never runs. While a preset timer runs, the geyser applies no schedule
 its executor applies the latest enabled entry for that day at or before that minute, or its defaults. The next event is
 then the timer's end. Nothing carries over midnight.
 
-Every device time here is a naive wall time on the device's clock (see `pygeyser.clock`).
+Every device time here is a naive wall time on the device's clock (see `pyezgeyser.clock`).
 """
 
 from collections.abc import Sequence

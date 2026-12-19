@@ -1,4 +1,4 @@
-"""Tests for `pygeyser.parsing`, on the captured (anonymised) firmware 1.4.0 bodies in `tests/fixtures/`."""
+"""Tests for `pyezgeyser.parsing`, on the captured (anonymised) firmware 1.4.0 bodies in `tests/fixtures/`."""
 
 from collections.abc import Callable
 from datetime import time
@@ -9,10 +9,10 @@ from typing import Any
 
 import pytest
 
-from pygeyser.const import PASSWORD_KEY
-from pygeyser.errors import GeyserResponseError
-from pygeyser.models import HeatingMode, TankSensor
-from pygeyser.parsing import (
+from pyezgeyser.const import PASSWORD_KEY
+from pyezgeyser.errors import GeyserResponseError
+from pyezgeyser.models import HeatingMode, TankSensor
+from pyezgeyser.parsing import (
     format_mac,
     parse_cloud_status,
     parse_diagnostics,
@@ -909,7 +909,7 @@ def test_decoded_body_nested_too_deeply_is_refused() -> None:
 
 
 def test_parse_preset_timer_is_lenient() -> None:
-    from pygeyser.parsing import parse_preset_timer
+    from pyezgeyser.parsing import parse_preset_timer
 
     assert parse_preset_timer(b'{"presetTimer": 1794333036, "host": "x"}') == 1794333036
     assert parse_preset_timer(b'{"presetTimer": 0}') == 0

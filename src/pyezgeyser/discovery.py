@@ -124,7 +124,7 @@ async def discover_mdns(browse_seconds: float = BROWSE_SECONDS) -> list[tuple[st
         from zeroconf.asyncio import AsyncServiceBrowser, AsyncServiceInfo, AsyncZeroconf
     except ImportError as err:
         raise ImportError(
-            "mDNS discovery needs the optional zeroconf package: pip install pygeyser[discovery]"
+            "mDNS discovery needs the optional zeroconf package: pip install pyezgeyser[discovery]"
         ) from err
 
     names: list[str] = []

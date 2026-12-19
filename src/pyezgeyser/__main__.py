@@ -1,4 +1,4 @@
-"""`python -m pygeyser`: the same command line as `pygeyser`."""
+"""`python -m pyezgeyser`: the same command line as `pyezgeyser`."""
 
 import sys
 

@@ -1,4 +1,4 @@
-"""The only requests pygeyser may send to a geyser, and the check that enforces them.
+"""The only requests pyezgeyser may send to a geyser, and the check that enforces them.
 
 The firmware has no authentication, so the client must never send it anything but the twelve requests in
 `ALLOWED_REQUESTS`: the eight reads (`GET`) and the four controls (form `POST`). A request is allowed only if it is

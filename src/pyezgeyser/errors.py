@@ -1,4 +1,4 @@
-"""Exceptions raised by pygeyser. No message ever contains a response body."""
+"""Exceptions raised by pyezgeyser. No message ever contains a response body."""
 
 
 class GeyserError(Exception):

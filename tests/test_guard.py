@@ -2,9 +2,9 @@
 
 import pytest
 
-from pygeyser.const import CONTROL_PATHS, READ_PATHS
-from pygeyser.errors import RequestRefused
-from pygeyser.guard import ALLOWED_REQUESTS, check_request, is_local_address, is_loopback, lan_host
+from pyezgeyser.const import CONTROL_PATHS, READ_PATHS
+from pyezgeyser.errors import RequestRefused
+from pyezgeyser.guard import ALLOWED_REQUESTS, check_request, is_local_address, is_loopback, lan_host
 
 HOST = "http://192.168.1.50"
 

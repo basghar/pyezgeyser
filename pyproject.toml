@@ -3,8 +3,8 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "pygeyser"
-version = "0.2.0"
+name = "pyezgeyser"
+version = "0.2.1"
 description = "Async Python client for ezGeyser water heaters over the local network: status, schedules and controls."
 readme = "README.md"
 license = "MIT"
@@ -29,12 +29,12 @@ classifiers = [
 discovery = ["zeroconf>=0.136"]
 
 [project.scripts]
-pygeyser = "pygeyser.cli:main"
+pyezgeyser = "pyezgeyser.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/basghar/pygeyser"
-Issues = "https://github.com/basghar/pygeyser/issues"
-Changelog = "https://github.com/basghar/pygeyser/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/basghar/pyezgeyser"
+Issues = "https://github.com/basghar/pyezgeyser/issues"
+Changelog = "https://github.com/basghar/pyezgeyser/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [
@@ -48,10 +48,10 @@ dev = [
 ]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/pygeyser", "tests", "README.md", "CHANGELOG.md", "LICENSE", "docs"]
+include = ["src/pyezgeyser", "tests", "README.md", "CHANGELOG.md", "LICENSE", "docs"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/pygeyser"]
+packages = ["src/pyezgeyser"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -72,12 +72,12 @@ ignore = ["D100", "D104", "D105", "D107", "D203", "D213", "D401", "D413"]
 
 [tool.ruff.lint.isort]
 force-sort-within-sections = true
-known-first-party = ["pygeyser"]
+known-first-party = ["pyezgeyser"]
 
 [tool.mypy]
 python_version = "3.13"
 strict = true
-files = ["src/pygeyser", "tests"]
+files = ["src/pyezgeyser", "tests"]
 
 [[tool.mypy.overrides]]
 module = ["tests.*"]

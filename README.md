@@ -1,4 +1,4 @@
-# pygeyser
+# pyezgeyser
 
 An async Python client for **ezGeyser** water heaters, talking **directly to the geyser over your local network**:
 plain HTTP to the device's own web server. It uses no vendor cloud and no MQTT. It is the library behind the Home
@@ -15,8 +15,8 @@ Assistant integration [ezGeyser Direct](https://github.com/basghar/home-assistan
 Requires Python 3.13 or newer.
 
 ```sh
-pip install pygeyser
-pip install "pygeyser[discovery]"   # adds mDNS discovery (zeroconf)
+pip install pyezgeyser
+pip install "pyezgeyser[discovery]"   # adds mDNS discovery (zeroconf)
 ```
 
 ## Quick start
@@ -24,7 +24,7 @@ pip install "pygeyser[discovery]"   # adds mDNS discovery (zeroconf)
 ```python
 import asyncio
 
-from pygeyser import GeyserClient, HeatingMode, TimerRequest
+from pyezgeyser import GeyserClient, HeatingMode, TimerRequest
 
 
 async def main() -> None:
@@ -42,7 +42,7 @@ asyncio.run(main())
 ```
 
 `host` is an IPv4 address on your local network or an mDNS name such as `ezgeyser-70041D123456.local`. Pass
-`read_only=True` to refuse every control, `reads={...}` (paths from `pygeyser.const.READ_PATHS`) to narrow the reads
+`read_only=True` to refuse every control, `reads={...}` (paths from `pyezgeyser.const.READ_PATHS`) to narrow the reads
 the client may send, `resolver=` to resolve `.local` names your own way (only local-network answers are used), and
 `smoothing=` to steady the readings (see [Smoothing](#smoothing)).
 
@@ -50,7 +50,7 @@ the client may send, `resolver=` to resolve `.local` names your own way (only lo
 
 Each read is one `GET` and returns an immutable model. Every model except `Identity` keeps the decoded body in `raw`
 for fields this library does not model. Every field, its firmware key and its quirks are in
-[`docs/API.md`](https://github.com/basghar/pygeyser/blob/main/docs/API.md).
+[`docs/API.md`](https://github.com/basghar/pyezgeyser/blob/main/docs/API.md).
 
 | Method | Endpoint | Returns |
 |---|---|---|
@@ -91,12 +91,12 @@ derive from `GeyserError`, and no message contains a response body.
 
 ## Schedules and the next event
 
-Schedules are read-only here. `pygeyser.schedule` works out what the geyser will do next, the way its firmware does:
+Schedules are read-only here. `pyezgeyser.schedule` works out what the geyser will do next, the way its firmware does:
 
 ```python
 from datetime import datetime
 
-from pygeyser.schedule import estimated_timer_end, next_event
+from pyezgeyser.schedule import estimated_timer_end, next_event
 
 status = await geyser.quick_status()
 schedules = await geyser.schedules()
@@ -112,8 +112,8 @@ interpreted. While a timer runs the geyser applies no schedule, so the event is 
 and `schedule_in_force(schedules, device_clock)` the entry setting today's target.
 
 **The device clock** (`device_clock`, `preset_timer`) is the geyser's local wall time written as epoch seconds, not a
-true instant. Decode it with `pygeyser.clock.device_wall_clock` (or the models' `device_time` property), never with a
-time zone conversion; `pygeyser.clock.clock_off` compares it with your own clock.
+true instant. Decode it with `pyezgeyser.clock.device_wall_clock` (or the models' `device_time` property), never with a
+time zone conversion; `pyezgeyser.clock.clock_off` compares it with your own clock.
 
 ## Gas load shedding
 
@@ -124,7 +124,7 @@ After a failed ignition the geyser waits 10 minutes before it tries gas again (`
 import time
 from datetime import datetime
 
-from pygeyser.load_shedding import LoadSheddingTracker
+from pyezgeyser.load_shedding import LoadSheddingTracker
 
 tracker = LoadSheddingTracker()
 tracker.update_from(status, time.monotonic(), datetime.now().astimezone())
@@ -143,7 +143,7 @@ a missing RSSI shows at once, and a filter starts over after 30 seconds without 
 `Smoothing(temperature=TemperatureSmoothing(...), rssi=RssiSmoothing(...))`; None for either leaves it unsmoothed.
 
 ```python
-from pygeyser import GeyserClient, GeyserSmoother, Smoothing
+from pyezgeyser import GeyserClient, GeyserSmoother, Smoothing
 
 geyser = GeyserClient(host, smoothing=Smoothing())  # temperature and RSSI reads come back smoothed
 
@@ -159,10 +159,10 @@ copy, `/liveData`'s temperature has its own, every read's RSSI shares one, and `
 ## Discovery
 
 ```python
-from pygeyser.discovery import discover_mdns, probe, scan
+from pyezgeyser.discovery import discover_mdns, probe, scan
 
 identity = await probe("192.168.1.50")  # Identity, or an error when it is not a geyser
-candidates = await discover_mdns()  # (service name, address) pairs; needs pygeyser[discovery]
+candidates = await discover_mdns()  # (service name, address) pairs; needs pyezgeyser[discovery]
 found = await scan(candidates)  # list[FoundGeyser]
 ```
 
@@ -172,12 +172,12 @@ lists each geyser once; `skip_hosts` and `skip_macs` leave out ones you already 
 ## Command line
 
 ```sh
-pygeyser 192.168.1.50 status          # also: live, diagnostics, identity, schedules, next, wifi, network, cloud, scan-result
-pygeyser 192.168.1.50 status --json
-pygeyser 192.168.1.50 boost on        # boost on|off, vacation on|off
-pygeyser 192.168.1.50 timer set --temp 45 --minutes 60 --mode gas_only
-pygeyser 192.168.1.50 timer reset
-pygeyser discover                     # mDNS candidates that probe as geysers
+pyezgeyser 192.168.1.50 status          # also: live, diagnostics, identity, schedules, next, wifi, network, cloud, scan-result
+pyezgeyser 192.168.1.50 status --json
+pyezgeyser 192.168.1.50 boost on        # boost on|off, vacation on|off
+pyezgeyser 192.168.1.50 timer set --temp 45 --minutes 60 --mode gas_only
+pyezgeyser 192.168.1.50 timer reset
+pyezgeyser discover                     # mDNS candidates that probe as geysers
 ```
 
 `--raw` adds the decoded body to the JSON. Every control asks for confirmation unless you add `--yes`.
@@ -191,7 +191,7 @@ Pass Home Assistant's shared aiohttp session, and one `asyncio.Lock` shared by e
 import asyncio
 
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from pygeyser import GeyserClient
+from pyezgeyser import GeyserClient
 
 limiter = hass.data.setdefault("ezgeyser_limiter", asyncio.Lock())
 geyser = GeyserClient(host, session=async_get_clientsession(hass), limiter=limiter)
@@ -217,7 +217,7 @@ The firmware has **no authentication**: anyone on the same network can call it. 
 - It talks only to local-network hosts: private, link-local and loopback addresses, and `.local` names that resolve to
   one.
 - One request at a time, a 3-second timeout, and no retries, because the geyser has very little memory. The details
-  are in [`docs/API.md`](https://github.com/basghar/pygeyser/blob/main/docs/API.md#how-pygeyser-sends-requests).
+  are in [`docs/API.md`](https://github.com/basghar/pyezgeyser/blob/main/docs/API.md#how-pyezgeyser-sends-requests).
 - The controls change real heating, and a timer overrides vacation mode while it runs.
 
 ## Not covered
@@ -235,8 +235,8 @@ uv run mypy
 ```
 
 Tests run against a local test server with anonymised fixtures in `tests/fixtures/`. Changes are listed in
-[`CHANGELOG.md`](https://github.com/basghar/pygeyser/blob/main/CHANGELOG.md).
+[`CHANGELOG.md`](https://github.com/basghar/pyezgeyser/blob/main/CHANGELOG.md).
 
 ## License
 
-[MIT](https://github.com/basghar/pygeyser/blob/main/LICENSE).
+[MIT](https://github.com/basghar/pyezgeyser/blob/main/LICENSE).
