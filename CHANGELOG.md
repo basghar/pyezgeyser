@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19
+
+### Added
+
+- Configurable reading smoothing, the Home Assistant integration's filters by default: `GeyserSmoother` smooths the
+  tank temperatures and RSSI of successive reads, and `GeyserClient(smoothing=Smoothing())` applies it to every read.
+
 ## [0.1.0] - 2026-12-19
 
 ### Added
@@ -21,5 +28,6 @@ All notable changes to this project are documented here. The format is based on
 - Discovery: `probe`, `scan` of given candidates, and mDNS candidates with the `discovery` extra.
 - `pygeyser` command line tool.
 
-[Unreleased]: https://github.com/basghar/pygeyser/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/basghar/pygeyser/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/basghar/pygeyser/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/basghar/pygeyser/releases/tag/v0.1.0

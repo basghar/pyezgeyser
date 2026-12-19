@@ -24,8 +24,9 @@ from .models import (
     WifiStatus,
 )
 from .schedule import estimated_timer_end, next_event, preset_end, schedule_in_force
+from .smoothing import GeyserSmoother, RssiFilter, RssiSmoothing, Smoothing, TemperatureFilter, TemperatureSmoothing
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "CloudStatus",
@@ -36,6 +37,7 @@ __all__ = [
     "GeyserConnectionError",
     "GeyserError",
     "GeyserResponseError",
+    "GeyserSmoother",
     "HeatingActivity",
     "HeatingMode",
     "HeatingSource",
@@ -48,9 +50,14 @@ __all__ = [
     "RequestLimiter",
     "RequestRefused",
     "Resolver",
+    "RssiFilter",
+    "RssiSmoothing",
     "Schedule",
+    "Smoothing",
     "TankSensor",
+    "TemperatureFilter",
     "TemperaturePreset",
+    "TemperatureSmoothing",
     "TimerRequest",
     "WifiLevel",
     "WifiScanResult",

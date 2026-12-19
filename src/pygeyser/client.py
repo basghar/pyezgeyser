@@ -10,6 +10,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 import json
 import socket
+import time
 from types import TracebackType
 from typing import Any, Final, Self
 import weakref
@@ -62,6 +63,7 @@ from .parsing import (
     parse_wifi_scan_result,
     parse_wifi_status,
 )
+from .smoothing import GeyserSmoother, Smoothing
 
 RequestLimiter = asyncio.Lock
 """The limiter type: an `asyncio.Lock` held for the whole of each request. Share one across every geyser client."""
@@ -106,7 +108,10 @@ class GeyserClient:
     `read_only=True` the four controls raise `RequestRefused` before anything is sent, and `reads` (a subset of
     `pygeyser.const.READ_PATHS`) narrows the read endpoints the client may request; any other read is refused the
     same way. `resolver` resolves a `.local` name instead of the system resolver (which often cannot do mDNS); only
-    local-network answers are used either way.
+    local-network answers are used either way. With `smoothing`, the client owns a `GeyserSmoother` (`smoother`) and
+    `quick_status()`, `live_data()`, `diagnostics()`, `wifi_status()` and `network_info()` return smoothed readings;
+    each model's `raw` keeps the device's own. A caller that needs both the raw and the smoothed values leaves
+    `smoothing` unset and passes the reads through its own `GeyserSmoother`.
 
     Errors: `GeyserConnectionError` when nothing usable answered (timeout, refused, DNS, no local address for a
     `.local` name), `GeyserResponseError` for a non-2xx read, an oversized or unparsable body, and `GeyserCommandError`
@@ -124,6 +129,7 @@ class GeyserClient:
         read_only: bool = False,
         reads: Collection[str] | None = None,
         resolver: Resolver | None = None,
+        smoothing: Smoothing | None = None,
     ) -> None:
         normalized = lan_host(host)
         if normalized is None:
@@ -138,6 +144,7 @@ class GeyserClient:
             raise ValueError("reads must be read paths from pygeyser.const.READ_PATHS")
         self._reads = frozenset(READ_PATHS if reads is None else reads)
         self._resolver = resolver
+        self._smoother = GeyserSmoother(smoothing) if smoothing is not None else None
         if session is not None and (getattr(session, "trust_env", False) or getattr(session, "_default_proxy", None)):
             raise ValueError("a session with a proxy (or trust_env=True) cannot reach the geyser directly")
         self._host = normalized
@@ -164,6 +171,11 @@ class GeyserClient:
         """Whether the controls are refused."""
         return self._read_only
 
+    @property
+    def smoother(self) -> GeyserSmoother | None:
+        """The filters the reads go through when the client was given `smoothing`, otherwise None."""
+        return self._smoother
+
     async def __aenter__(self) -> Self:
         return self
 
@@ -185,15 +197,18 @@ class GeyserClient:
 
     async def quick_status(self) -> QuickStatus:
         """`GET /quickStatus`: temperatures, heating flags and modes, the dashboard feed."""
-        return parse_quick_status(await self._read(QUICK_STATUS_PATH))
+        reading = parse_quick_status(await self._read(QUICK_STATUS_PATH))
+        return reading if self._smoother is None else self._smoother.quick_status(reading, time.monotonic())
 
     async def live_data(self) -> LiveData:
         """`GET /liveData`: the Timer page's state, including the running preset timer."""
-        return parse_live_data(await self._read(LIVE_DATA_PATH))
+        reading = parse_live_data(await self._read(LIVE_DATA_PATH))
+        return reading if self._smoother is None else self._smoother.live_data(reading, time.monotonic())
 
     async def diagnostics(self) -> Diagnostics:
         """`GET /data`: full diagnostics."""
-        return parse_diagnostics(await self._read(DATA_PATH))
+        reading = parse_diagnostics(await self._read(DATA_PATH))
+        return reading if self._smoother is None else self._smoother.diagnostics(reading, time.monotonic())
 
     async def identity(self) -> Identity:
         """`GET /data`, read for who answers: MAC, hostname and versions."""
@@ -205,11 +220,13 @@ class GeyserClient:
 
     async def wifi_status(self) -> WifiStatus:
         """`GET /wifiStatus`: the Wi-Fi link."""
-        return parse_wifi_status(await self._read(WIFI_STATUS_PATH))
+        reading = parse_wifi_status(await self._read(WIFI_STATUS_PATH))
+        return reading if self._smoother is None else self._smoother.wifi_status(reading, time.monotonic())
 
     async def network_info(self) -> NetworkInfo:
         """`GET /wifiData`: network details. The stored password is removed by the parser and never kept."""
-        return parse_network_info(await self._read(WIFI_DATA_PATH))
+        reading = parse_network_info(await self._read(WIFI_DATA_PATH))
+        return reading if self._smoother is None else self._smoother.network_info(reading, time.monotonic())
 
     async def cloud_status(self) -> CloudStatus:
         """`GET /cloudStatus`: registration with the vendor cloud."""

@@ -35,7 +35,8 @@ Reads have no query and answer JSON. Controls are form-encoded and have no query
   may have replaced for a while; the chosen source is not reported.
 - **Temperatures** are °C. `/data.ntc1` is `/quickStatus.bottom` (the control sensor: heating starts and stops on it)
   and `ntc2` is `top` (it can only stop heating, at target + 5 °C). An invalid sensor reads `-273.0`. `currentTemp`,
-  `/data.tMaster` and `/liveData.temperature` are the top reading while it is valid, else the bottom one.
+  `/data.tMaster` and `/liveData.temperature` are the top reading while it is valid, else the bottom one. Readings
+  scatter about 0.2 °C, with one-second jumps of over 1 °C (see Smoothing in the README).
 - **Timer:** `/quickStatus.timer` is 1 while a timer runs, not a duration. `remaining`, `remainingTime` and
   `/data.remaining` are whole minutes left (`/quickStatus` says 1 under a minute). `presetTimer` is the end in
   device-clock seconds, 0 without a timer. The firmware sets `presetSource` to 3 when a timer ends or is reset.

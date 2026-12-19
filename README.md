@@ -43,7 +43,8 @@ asyncio.run(main())
 
 `host` is an IPv4 address on your local network or an mDNS name such as `ezgeyser-70041D123456.local`. Pass
 `read_only=True` to refuse every control, `reads={...}` (paths from `pygeyser.const.READ_PATHS`) to narrow the reads
-the client may send, and `resolver=` to resolve `.local` names your own way; only local-network answers are used.
+the client may send, `resolver=` to resolve `.local` names your own way (only local-network answers are used), and
+`smoothing=` to steady the readings (see [Smoothing](#smoothing)).
 
 ## Reads
 
@@ -131,6 +132,29 @@ print(tracker.waiting, tracker.retry_at, tracker.failures, tracker.seconds)
 ```
 
 Feed it every reading; a reading more than 30 seconds after the last one counts as a gap.
+
+## Smoothing
+
+A geyser's temperatures scatter about 0.2 °C around the real value, with single-second jumps of over 1 °C, so stored
+unsmoothed they add a history row almost every second. `GeyserSmoother` steadies successive reads of one geyser: each
+temperature goes through a median of the last 5 readings, which drops one-off jumps, then a 10-second average, and
+changes only once that average moves 0.2 °C; RSSI is rounded to 5 dBm steps with a 1 dBm margin. An invalid sensor or
+a missing RSSI shows at once, and a filter starts over after 30 seconds without a reading. Change these with
+`Smoothing(temperature=TemperatureSmoothing(...), rssi=RssiSmoothing(...))`; None for either leaves it unsmoothed.
+
+```python
+from pygeyser import GeyserClient, GeyserSmoother, Smoothing
+
+geyser = GeyserClient(host, smoothing=Smoothing())  # temperature and RSSI reads come back smoothed
+
+# Or keep both: smooth unsmoothed reads with your own smoother (`at` defaults to time.monotonic()).
+smoother = GeyserSmoother()
+status = await GeyserClient(host).quick_status()
+smoothed = smoother.quick_status(status)
+```
+
+`/quickStatus` and `/data` share the top and bottom filters, `current_temp` and `master_temp` follow the sensor they
+copy, `/liveData`'s temperature has its own, every read's RSSI shares one, and `raw` keeps the device's readings.
 
 ## Discovery
 
