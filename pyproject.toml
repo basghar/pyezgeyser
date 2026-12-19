@@ -1,0 +1,85 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pygeyser"
+version = "0.1.0"
+description = "Async Python client for ezGeyser water heaters over the local network: status, schedules and controls."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Babar Asghar" }]
+requires-python = ">=3.13"
+dependencies = ["aiohttp>=3.10"]
+keywords = ["ezgeyser", "geyser", "water heater", "home assistant", "asyncio", "aiohttp"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Framework :: AsyncIO",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Home Automation",
+  "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+discovery = ["zeroconf>=0.136"]
+
+[project.scripts]
+pygeyser = "pygeyser.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/basghar/pygeyser"
+Issues = "https://github.com/basghar/pygeyser/issues"
+Changelog = "https://github.com/basghar/pygeyser/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+dev = [
+  "mypy>=1.13",
+  "pytest>=8.3",
+  "pytest-aiohttp>=1.0.5",
+  "pytest-asyncio>=0.24",
+  "pytest-cov>=6.0",
+  "ruff>=0.8",
+  "zeroconf>=0.136",
+]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/pygeyser", "tests", "README.md", "CHANGELOG.md", "LICENSE", "docs"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pygeyser"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "ASYNC", "PT", "D"]
+ignore = ["D100", "D104", "D105", "D107", "D203", "D213", "D401", "D413"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["pygeyser"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["src/pygeyser", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false

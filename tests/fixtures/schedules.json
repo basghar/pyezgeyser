@@ -1,0 +1,1 @@
+[{"id":"1a2b3c4d5e6f7","isEnabled":true,"repetitionIsEnabled":true,"repetitionPeriod":"weekly","start":"04:30","weekdays":[true,true,true,true,true,true,true],"targetVariables":[{"id":"1a2b3c4d5e6f7","targetVariableId":"temperatureTarget","value":50},{"id":"1a2b3c4d5e6f7","targetVariableId":"source","value":1},{"id":"1a2b3c4d5e6f7","targetVariableId":"switchOver","value":0}]}]
