@@ -111,7 +111,10 @@ def next_event(
     if entries is None:
         return None
     if timer_end is not None:
-        return _timer_end_event(entries, timer_end.replace(tzinfo=None), now)
+        if timer_end.tzinfo is not None:
+            # An aware end is an instant: read it as the wall time it shows in `now`'s zone.
+            timer_end = timer_end.astimezone(now.tzinfo).replace(tzinfo=None)
+        return _timer_end_event(entries, timer_end, now)
     candidates: list[tuple[datetime, Schedule]] = []
     for start, schedule in entries:
         for offset in range(_LOOKAHEAD_DAYS + 1):

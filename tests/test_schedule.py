@@ -301,12 +301,12 @@ def test_a_timer_ends_with_the_latest_entry_at_or_before_its_end_that_day() -> N
     assert normal.timer_end is False
 
 
-def test_a_timer_end_given_as_an_aware_time_is_read_by_its_wall_clock_fields() -> None:
+def test_a_timer_end_given_as_an_aware_time_is_read_in_the_zone_of_now() -> None:
     end = datetime(2026, 11, 11, 21, 30, 40)
     schedules = [entry("21:30", 50)]
-    assert next_event(schedules, CLOCK, NOW, end.replace(tzinfo=timezone(timedelta(hours=5)))) == _at_end(
-        schedules, end
-    )
+    # 02:30:40 the next day at UTC+5 is 21:30:40 in NOW's zone (UTC).
+    aware = datetime(2026, 11, 12, 2, 30, 40, tzinfo=timezone(timedelta(hours=5)))
+    assert next_event(schedules, CLOCK, NOW, aware) == _at_end(schedules, end)
 
 
 def test_a_timer_ending_after_midnight_applies_only_that_days_entries() -> None:

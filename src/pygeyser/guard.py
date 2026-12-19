@@ -27,6 +27,8 @@ ALLOWED_REQUESTS: Final[frozenset[tuple[str, str]]] = frozenset(
 _MDNS_NAME = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+local")
 _IPV6_LINK_LOCAL = ipaddress.IPv6Network("fe80::/10")
 _IPV6_UNIQUE_LOCAL = ipaddress.IPv6Network("fc00::/7")
+# An IPv6 zone: an interface name or number, nothing that could change a URL.
+_ZONE = re.compile(r"[A-Za-z0-9_.-]{1,64}")
 
 
 def lan_host(text: str) -> str | None:
@@ -57,17 +59,37 @@ def is_local_address(address: str) -> bool:
     """Whether a resolved IP address (IPv4 or IPv6 text, an IPv6 zone allowed) is on the local network.
 
     Kept: IPv4 RFC 1918, link-local and loopback; IPv6 `::1`, link-local `fe80::/10` and unique-local `fc00::/7`.
-    An IPv4-mapped IPv6 address is judged by its IPv4 part. Anything that is not an IP address is not local.
+    An IPv4-mapped IPv6 address is judged by its IPv4 part. Anything that is not an IP address is not local, and
+    neither is an IPv6 zone that is not a plain interface name or number.
     """
+    return local_address(address) is not None
+
+
+def local_address(address: str) -> str | None:
+    """`address` in canonical form (compressed IPv6, its zone kept) when `is_local_address` holds, else None.
+
+    The client connects only to this form, so nothing in a resolver's answer beyond the address and a plain zone can
+    reach the URL.
+    """
+    if not isinstance(address, str) or not address.isascii():
+        return None
+    base, separator, zone = address.partition("%")
+    if separator and not _ZONE.fullmatch(zone):
+        return None
     try:
-        ip = ipaddress.ip_address(address.split("%", 1)[0])
+        ip = ipaddress.ip_address(base)
     except ValueError:
-        return False
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
-        ip = ip.ipv4_mapped
-    if isinstance(ip, ipaddress.IPv4Address):
-        return _is_local_ipv4(tuple(ip.packed))
-    return ip == ipaddress.IPv6Address("::1") or ip in _IPV6_LINK_LOCAL or ip in _IPV6_UNIQUE_LOCAL
+        return None
+    if separator and not isinstance(ip, ipaddress.IPv6Address):
+        return None
+    judged = ip.ipv4_mapped if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None else ip
+    if isinstance(judged, ipaddress.IPv4Address):
+        local = _is_local_ipv4(tuple(judged.packed))
+    else:
+        local = judged == ipaddress.IPv6Address("::1") or judged in _IPV6_LINK_LOCAL or judged in _IPV6_UNIQUE_LOCAL
+    if not local:
+        return None
+    return f"{ip.compressed}%{zone}" if separator else ip.compressed
 
 
 def check_request(method: str, url: str, *, allow_controls: bool = True) -> None:

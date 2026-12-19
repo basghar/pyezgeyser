@@ -211,7 +211,8 @@ async def _confirm(args: argparse.Namespace, question: str) -> None:
     if not sys.stdin.isatty():
         raise _NotConfirmedError("not changing the geyser without confirmation: no terminal to ask on, pass --yes", 2)
     try:
-        answer = await asyncio.to_thread(input, f"{question} [y/N] ")
+        # Asked directly, not in a thread: a thread blocked on stdin would hold up exit after Ctrl-C.
+        answer = input(f"{question} [y/N] ")  # noqa: ASYNC250 - nothing else runs while the user is asked
     except EOFError:
         answer = ""
     if answer.strip().lower() not in ("y", "yes"):

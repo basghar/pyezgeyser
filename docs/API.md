@@ -27,7 +27,8 @@ Reads have no query and answer JSON. Controls are form-encoded and have no query
 ## Format quirks
 
 - **Flags:** `/quickStatus` and `/data` send `0`/`1`; `/liveData` sends `true`/`false`; `/wifiStatus` and `/wifiData`
-  send `0`/`1`. The parser accepts either (any non-zero number is true). A boolean is never read as a number.
+  send `0`/`1`. The parser accepts either: in `/quickStatus` a flag must be `true`, `false`, 0 or 1, elsewhere any
+  non-zero number is true. A boolean is never read as a number.
 - **Source codes** (`source`, `sourceSelection`, `presetSource`, the schedule's `source`): `1` gas, `2` electric, `3`
   hybrid (both together), as `HeatingSource`. Any other code switches both control loops off; models keep it in
   `source_code` and their `source` property is None. The live `source` is the **effective** source, which switch-over
@@ -43,8 +44,10 @@ Reads have no query and answer JSON. Controls are form-encoded and have no query
 - **MAC:** `/data.mac` arrives upper case with colons; `Identity.mac` is lower case, colon separated.
 - **Preformatted strings:** `/data` mixes numbers with display strings (`time`, `up`, `presetExpiry`, `lsRemain`).
 - **Required fields:** `/quickStatus` must have `top`, `topOk`, `bottom`, `bottomOk`, `targetTemp`, the four burner
-  and element flags, `source` and `boostMode`, or it is not a geyser's answer (`GeyserResponseError`). Other reads
-  default a missing field to zero, blank or None. Floats must be finite.
+  and element flags, `source` and `boostMode`, or it is not a geyser's answer (`GeyserResponseError`). `/wifiStatus`
+  needs `isConnected`, `mode`, `ssid` and `rssi`, `/cloudStatus` its `state` and `/wifiScanResult` its `status`. Other
+  fields default to zero, blank or None when missing; a field of the wrong kind refuses the body. Floats must be
+  finite.
 
 ## The device clock
 

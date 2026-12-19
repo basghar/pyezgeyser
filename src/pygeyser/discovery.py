@@ -16,7 +16,7 @@ from dataclasses import dataclass
 import re
 from typing import TYPE_CHECKING
 
-from .client import GeyserClient, RequestLimiter
+from .client import GeyserClient, RequestLimiter, Resolver
 from .const import HTTP_PORT
 from .errors import GeyserError
 from .guard import lan_host
@@ -54,13 +54,17 @@ async def probe(
     session: aiohttp.ClientSession | None = None,
     limiter: RequestLimiter | None = None,
     port: int = HTTP_PORT,
+    reads: Collection[str] | None = None,
+    resolver: Resolver | None = None,
 ) -> Identity:
     """Who answers at `host`, if it is a geyser; raises a `GeyserError` otherwise.
 
     `/cloudStatus` must parse, then `/data` must name a host and a MAC, so a stranger gets one request. Read only.
     `port` other than 80 is accepted for loopback hosts only (tests).
     """
-    async with GeyserClient(host, session=session, limiter=limiter, port=port, read_only=True) as client:
+    async with GeyserClient(
+        host, session=session, limiter=limiter, port=port, read_only=True, reads=reads, resolver=resolver
+    ) as client:
         return await client.probe()
 
 
@@ -74,6 +78,8 @@ async def scan(
     session: aiohttp.ClientSession | None = None,
     limiter: RequestLimiter | None = None,
     port: int = HTTP_PORT,
+    reads: Collection[str] | None = None,
+    resolver: Resolver | None = None,
 ) -> list[FoundGeyser]:
     """The geysers among `candidates` that answer, in the order probed.
 
@@ -92,7 +98,9 @@ async def scan(
         async with deadline:
             for host in hosts:
                 try:
-                    identity = await probe(host, session=session, limiter=limiter, port=port)
+                    identity = await probe(
+                        host, session=session, limiter=limiter, port=port, reads=reads, resolver=resolver
+                    )
                 except GeyserError:
                     continue
                 mac = _normal_mac(identity.mac)

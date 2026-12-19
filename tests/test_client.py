@@ -781,3 +781,77 @@ async def test_a_resolver_with_only_public_answers_sends_nothing() -> None:
     with pytest.raises(GeyserConnectionError):
         await client.cloud_status()
     assert session.calls == []
+
+
+# Review findings.
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["fe80::1%x]@[2001:db8::1", "fe80::1%en0/x", "fe80::1%", "192.168.1.50%en0", "2001:db8::1", "8.8.8.8"],
+)
+async def test_a_resolver_answer_that_could_change_the_url_is_not_used(answer: str) -> None:
+    session = FakeSession(body=b"{}")
+
+    async def resolve(name: str) -> list[str]:
+        return [answer]
+
+    client = GeyserClient(LOCAL_NAME, session=session, resolver=resolve)  # type: ignore[arg-type]
+    with pytest.raises(GeyserConnectionError):
+        await client.cloud_status()
+    assert session.calls == []
+
+
+async def test_a_resolver_answer_is_sent_in_canonical_form() -> None:
+    session = FakeSession(body=b'{"state":"registered"}')
+
+    async def resolve(name: str) -> list[str]:
+        return ["fe80:0:0:0:0:0:0:1%en0"]
+
+    client = GeyserClient(LOCAL_NAME, session=session, resolver=resolve)  # type: ignore[arg-type]
+    await client.cloud_status()
+    _method, url, _kwargs = session.calls[0]
+    assert url.raw_host == "fe80::1%en0"
+
+
+async def test_a_dropped_connection_is_not_retried(aiohttp_raw_server: Any) -> None:
+    from aiohttp.test_utils import RawTestServer
+
+    hits = 0
+
+    async def drop(request: web.BaseRequest) -> web.StreamResponse:
+        nonlocal hits
+        hits += 1
+        assert request.transport is not None
+        request.transport.close()
+        raise ConnectionResetError
+
+    server: RawTestServer = await aiohttp_raw_server(drop)
+    assert server.port is not None
+    async with GeyserClient("127.0.0.1", port=server.port) as client:
+        with pytest.raises(GeyserConnectionError):
+            await client.quick_status()
+    assert hits == 1
+
+
+@pytest.mark.parametrize("options", [{"trust_env": True}, {"proxy": "http://127.0.0.1:3128"}])
+async def test_a_session_with_a_proxy_is_refused(options: dict[str, Any]) -> None:
+    async with aiohttp.ClientSession(**options) as session:
+        with pytest.raises(ValueError, match="proxy"):
+            GeyserClient("192.168.1.50", session=session)
+
+
+async def test_get_json_never_chains_the_body(aiohttp_server: Any) -> None:
+    app = web.Application()
+
+    async def broken(_request: web.Request) -> web.Response:
+        return web.Response(body=b'{"localSsid":"HomeWiFi","localPassword":"pa"ss"}')
+
+    app.router.add_get("/wifiData", broken)
+    server = await aiohttp_server(app)
+    async with GeyserClient("127.0.0.1", port=server.port) as client:
+        with pytest.raises(GeyserResponseError) as caught:
+            await client.get_json("/wifiData")
+    assert caught.value.__context__ is None
+    assert caught.value.__cause__ is None
+    assert "pa" not in str(caught.value)

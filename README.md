@@ -47,8 +47,9 @@ the client may send, and `resolver=` to resolve `.local` names your own way; onl
 
 ## Reads
 
-Each read is one `GET` and returns an immutable model. Every model keeps the decoded body in `raw` for fields this
-library does not model. Every field, its firmware key and its quirks are in [`docs/API.md`](docs/API.md).
+Each read is one `GET` and returns an immutable model. Every model except `Identity` keeps the decoded body in `raw`
+for fields this library does not model. Every field, its firmware key and its quirks are in
+[`docs/API.md`](https://github.com/basghar/pygeyser/blob/main/docs/API.md).
 
 | Method | Endpoint | Returns |
 |---|---|---|
@@ -61,7 +62,7 @@ library does not model. Every field, its firmware key and its quirks are in [`do
 | `network_info()` | `/wifiData` | `NetworkInfo` (the stored Wi-Fi password is removed, see [Safety](#safety)) |
 | `cloud_status()` | `/cloudStatus` | `CloudStatus`: registration with the vendor cloud |
 | `wifi_scan_result()` | `/wifiScanResult` | `WifiScanResult` |
-| `probe()` | `/cloudStatus`, then `/data` | `Identity`, or `GeyserResponseError` when the host is not a geyser |
+| `probe()` | `/cloudStatus`, then `/data` | `Identity`; `GeyserResponseError` when the host is not a geyser |
 
 `get_json(path)` returns the decoded body of any of these paths. `Diagnostics.firmware_supported` says whether the
 firmware is one this library was tested against.
@@ -172,7 +173,9 @@ limiter = hass.data.setdefault("ezgeyser_limiter", asyncio.Lock())
 geyser = GeyserClient(host, session=async_get_clientsession(hass), limiter=limiter)
 ```
 
-A client never closes a session it was given. Home Assistant OS usually cannot resolve `.local` names through the
+Pass the same `limiter` to `discovery.probe` and `scan` (a config flow's scan), so they never run beside the
+polling. A client never closes a session it was given, and refuses one with a proxy. An aiohttp session resends an
+idempotent request once when the connection drops; a client's own session does not. Home Assistant OS usually cannot resolve `.local` names through the
 system resolver, so pass a `resolver` built on Home Assistant's own zeroconf instance. To read one `/data` body for
 both the identity and the timer's end, use `get_json("/data")` with `parsing.parse_identity` and the lenient
 `parsing.parse_preset_timer`. Poll `/quickStatus` no faster than once a second (the rate of the
@@ -190,7 +193,7 @@ The firmware has **no authentication**: anyone on the same network can call it. 
 - It talks only to local-network hosts: private, link-local and loopback addresses, and `.local` names that resolve to
   one.
 - One request at a time, a 3-second timeout, and no retries, because the geyser has very little memory. The details
-  are in [`docs/API.md`](docs/API.md#how-pygeyser-sends-requests).
+  are in [`docs/API.md`](https://github.com/basghar/pygeyser/blob/main/docs/API.md#how-pygeyser-sends-requests).
 - The controls change real heating, and a timer overrides vacation mode while it runs.
 
 ## Not covered
@@ -208,8 +211,8 @@ uv run mypy
 ```
 
 Tests run against a local test server with anonymised fixtures in `tests/fixtures/`. Changes are listed in
-[`CHANGELOG.md`](CHANGELOG.md).
+[`CHANGELOG.md`](https://github.com/basghar/pygeyser/blob/main/CHANGELOG.md).
 
 ## License
 
-[MIT](LICENSE).
+[MIT](https://github.com/basghar/pygeyser/blob/main/LICENSE).

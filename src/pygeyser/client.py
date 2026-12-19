@@ -24,7 +24,6 @@ from .const import (
     HTTP_PORT,
     LIVE_DATA_PATH,
     MAX_BODY_BYTES,
-    PASSWORD_KEY,
     QUICK_STATUS_PATH,
     READ_PATHS,
     REQUEST_TIMEOUT,
@@ -38,7 +37,7 @@ from .const import (
     WIFI_STATUS_PATH,
 )
 from .errors import GeyserCommandError, GeyserConnectionError, GeyserResponseError, RequestRefused
-from .guard import check_request, is_local_address, is_loopback, lan_host
+from .guard import check_request, is_loopback, lan_host, local_address
 from .models import (
     CloudStatus,
     Diagnostics,
@@ -52,6 +51,7 @@ from .models import (
     WifiStatus,
 )
 from .parsing import (
+    _decode,
     parse_cloud_status,
     parse_diagnostics,
     parse_identity,
@@ -96,7 +96,10 @@ class GeyserClient:
     `host` is a private, link-local or loopback IPv4 address or a `.local` name (see `pygeyser.guard.lan_host`);
     anything else raises `RequestRefused` here. `port` other than 80 is allowed for loopback hosts only (tests).
 
-    `session` is an `aiohttp.ClientSession` to send through; it is never closed by this client. Without one the client
+    `session` is an `aiohttp.ClientSession` to send through; it is never closed by this client. A session with a
+    proxy (or `trust_env=True`, which takes one from the environment) is refused with `ValueError`, since the proxy, not
+    the geyser, would get the request. Note that an aiohttp session resends an idempotent request once when the
+    connection drops; the client's own session does not. Without one the client
     creates its own on first use (no proxy from the environment, no automatic decompression) and `close()`, or leaving
     `async with`, closes it. `limiter` is the lock that keeps one request in flight; by default the running loop's
     `default_limiter()`. `timeout` (seconds) bounds each request from the moment it holds the limiter. With
@@ -135,6 +138,8 @@ class GeyserClient:
             raise ValueError("reads must be read paths from pygeyser.const.READ_PATHS")
         self._reads = frozenset(READ_PATHS if reads is None else reads)
         self._resolver = resolver
+        if session is not None and (getattr(session, "trust_env", False) or getattr(session, "_default_proxy", None)):
+            raise ValueError("a session with a proxy (or trust_env=True) cannot reach the geyser directly")
         self._host = normalized
         self._port = port
         self._timeout = float(timeout)
@@ -230,14 +235,8 @@ class GeyserClient:
         """
         if path not in self._reads:
             raise RequestRefused("request is not on the allow-list")
-        body = await self._read(path)
-        try:
-            decoded = json.loads(body)
-        except ValueError:
-            raise GeyserResponseError("the response is not valid JSON") from None
-        if isinstance(decoded, dict):
-            decoded.pop(PASSWORD_KEY, None)
-        return decoded
+        # Strict JSON, the password removed at any depth, and no error chained to the decoder's (which holds the body).
+        return _decode(path, await self._read(path))
 
     # Controls.
 
@@ -317,6 +316,8 @@ class GeyserClient:
         if address != self._host:
             headers["Host"] = self._authority
         url = URL.build(scheme="http", host=address, port=None if self._port == HTTP_PORT else self._port, path=path)
+        if url.raw_host != address or url.user is not None or url.raw_path != path or url.query_string:
+            raise RequestRefused("the request URL is not the one checked")
         session = self._session_for_request()
         async with session.request(
             method,
@@ -342,7 +343,7 @@ class GeyserClient:
         if not self._host.endswith(_MDNS_SUFFIX):
             return self._host
         if self._resolver is not None:
-            found = [address for address in await self._resolver(self._host) if is_local_address(address)]
+            found = [found for answer in await self._resolver(self._host) if (found := local_address(str(answer)))]
             if not found:
                 raise GeyserConnectionError("no local-network address for the host")
             # IPv4 first (the geyser's own stack), otherwise in the resolver's order.
@@ -357,8 +358,8 @@ class GeyserClient:
                 continue
             if family == socket.AF_INET6 and len(sockaddr) >= 4 and sockaddr[3] and "%" not in address:
                 address = f"{address}%{sockaddr[3]}"
-            if family in (socket.AF_INET, socket.AF_INET6) and is_local_address(address):
-                local.append((0 if family == socket.AF_INET else 1, address))
+            if family in (socket.AF_INET, socket.AF_INET6) and (canonical := local_address(address)) is not None:
+                local.append((0 if family == socket.AF_INET else 1, canonical))
         if not local:
             raise GeyserConnectionError("no local-network address for the host")
         # IPv4 first (the geyser's own stack), otherwise in the resolver's order.
@@ -366,11 +367,15 @@ class GeyserClient:
 
     def _session_for_request(self) -> aiohttp.ClientSession:
         if self._session is None or (self._owns_session and self._session.closed):
-            self._session = aiohttp.ClientSession(
+            session = aiohttp.ClientSession(
                 trust_env=False,
                 auto_decompress=False,
                 connector=aiohttp.TCPConnector(force_close=True),
             )
+            # No retries: aiohttp would otherwise resend a GET once when the geyser drops the connection.
+            if hasattr(session, "_retry_connection"):
+                session._retry_connection = False
+            self._session = session
             self._owns_session = True
         return self._session
 
