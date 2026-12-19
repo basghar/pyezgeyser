@@ -49,9 +49,9 @@ class HeatingMode(StrEnum):
     """
 
     GAS_ONLY = "gas_only"
-    GAS_WITH_BACKUP = "gas_with_backup"
+    GAS_WITH_BACKUP = "gas_backup"
     ELECTRIC_ONLY = "electric_only"
-    ELECTRIC_WITH_BACKUP = "electric_with_backup"
+    ELECTRIC_WITH_BACKUP = "electric_backup"
     HYBRID = "hybrid"
 
     @property
@@ -601,9 +601,9 @@ class NextEvent:
         return HeatingMode.of(self.source_code, self.switch_over)
 
     @property
-    def heating_off(self) -> bool:
-        """Whether the event turns heating off (target 0 or below)."""
-        return self.target_temp is not None and self.target_temp <= 0
+    def heating_off(self) -> bool | None:
+        """Whether the event turns heating off (target 0 or below); None when the entry names no target."""
+        return None if self.target_temp is None else self.target_temp <= 0
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to this project are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-19
+
+### Added
+
+- Initial release: an async client for the ezGeyser firmware's local HTTP API (firmware 1.4.0), on aiohttp.
+- Eight reads with typed, immutable models: `/quickStatus`, `/liveData`, `/data`, `/api/schedules`, `/wifiStatus`,
+  `/wifiData`, `/cloudStatus` and `/wifiScanResult`.
+- Four controls: preset timer start and reset, boost and vacation mode.
+- A guard that sends only those 12 requests, and only to local-network hosts; one request in flight per limiter, no
+  retries; the stored Wi-Fi password is never returned.
+- Next scheduled event and timer end, following the firmware's schedule executor and its device clock.
+- Gas load shedding tracker.
+- Discovery: `probe`, `scan` of given candidates, and mDNS candidates with the `discovery` extra.
+- `pygeyser` command line tool.
+
+[Unreleased]: https://github.com/basghar/pygeyser/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/basghar/pygeyser/releases/tag/v0.1.0
