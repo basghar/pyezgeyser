@@ -135,103 +135,13 @@ Feed it every reading; a reading more than 30 seconds after the last one counts 
 
 ## Smoothing
 
-A geyser's temperatures scatter about 0.2 °C around the real value, with single-second jumps of over 1 °C, so stored
-unsmoothed they add a history row almost every second. `GeyserSmoother` steadies successive reads of one geyser: each
-temperature goes through a median of the last 5 readings, which drops one-off jumps, then a 10-second average, and
-changes only once that average moves 0.2 °C; RSSI is rounded to 5 dBm steps with a 1 dBm margin. An invalid sensor or
-a missing RSSI shows at once, and a filter starts over after 30 seconds without a reading. Change these with
-`Smoothing(temperature=TemperatureSmoothing(...), rssi=RssiSmoothing(...))`; None for either leaves it unsmoothed.
-
-```python
-from pyezgeyser import GeyserClient, GeyserSmoother, Smoothing
-
-geyser = GeyserClient(host, smoothing=Smoothing())  # temperature and RSSI reads come back smoothed
-
-# Or keep both: smooth unsmoothed reads with your own smoother (`at` defaults to time.monotonic()).
-smoother = GeyserSmoother()
-status = await GeyserClient(host).quick_status()
-smoothed = smoother.quick_status(status)
-```
-
-`/quickStatus` and `/data` share the top and bottom filters, `current_temp` and `master_temp` follow the sensor they
-copy, `/liveData`'s temperature has its own, every read's RSSI shares one, and `raw` keeps the device's readings.
-
-### Optional temperature outlier rejection
-
-To reject brief spikes and dips before the usual smoothing, give each geyser its own smoother.
-
-```python
-from pyezgeyser import GeyserSmoother, OutlierFilter, Smoothing, TemperatureSmoothing
-
-temperature = TemperatureSmoothing(
-    outlier_filter=OutlierFilter(
-        window_seconds=30,
-        min_deviation=2.0,
-        sigma_threshold=3.0,
-        confirmation_samples=5,
-        dropout_tolerance=3.0,
-    ),
-    smooth=True,
-)
-smoother = GeyserSmoother(Smoothing(temperature=temperature))
-```
-
-The same `Smoothing` settings work with `GeyserClient(smoothing=...)`. Set `smooth=False` for outlier rejection
-alone, preserving the precision of accepted readings. The default `outlier_filter=None` keeps ordinary smoothing.
-Use `Smoothing(temperature=None)` to bypass both stages.
-
-Each sensor uses the previous 30 seconds of accepted readings. Once it has five samples, a jump must be at least
-2 °C from the last accepted reading and at least the larger of 2 °C and three scaled median absolute deviations
-from the window median. This trailing Hampel test has no lookahead. The scale factor is 1.4826.
-
-While a jump is pending, valid readings show the last accepted display value. A return to normal drops the pending
-readings. Five consecutive qualifying readings on the same side confirm a change. They enter the smoother at their
-original timestamps. The waiting time depends on polling cadence, and a sustained fault can also pass this test.
-
-An invalid sensor still reports unknown immediately and interrupts confirmation. With rejection enabled, the filter
-can resume from its private history within three seconds of the last accepted reading. Longer faults, stale history
-and explicit resets start fresh. Use the original readings and sensor flags for diagnostics.
+`GeyserSmoother` steadies each tank temperature and Wi-Fi signal reading while keeping the raw data available.
+[Compare the smoothing algorithms and configure the filters](https://github.com/basghar/pyezgeyser/blob/main/docs/TEMPERATURE_SMOOTHING.md).
 
 ### Temperature incidents
 
-Subscribe to a smoother to monitor both tank probes, including when temperature filtering is off.
-The tracker holds one rolling history per geyser. Use one smoother and tracker for each device.
-
-```python
-from pyezgeyser import GeyserSmoother, TankSensor, TemperatureAnomalyTracker
-
-tracker = TemperatureAnomalyTracker(retention_hours=24, window_seconds=60, threshold=2, top_count=3)
-smoother = GeyserSmoother(monitoring=tracker.monitoring)
-unsubscribe = smoother.add_anomaly_listener(tracker.record)
-
-# In the polling loop, pass each fresh status through once.
-display = smoother.quick_status(status)
-bottom = tracker.summary(TankSensor.BOTTOM)
-for swing in bottom.top_swings:
-    print(swing.sequence, swing.variation, swing.seconds_between_extremes, swing.decision)
-
-# When monitoring ends:
-unsubscribe()
-```
-
-Listeners receive immutable `TemperatureAnomaly` snapshots with phases `detected`, `updated` and `resolved`,
-keyed by incident ID. A listener runs synchronously, so keep any file or network I/O outside the callback.
-Both `quick_status` and `diagnostics` feed the same probe histories. A failed poll supplies no reading.
-The tracker exposes `total_incidents`, `rejected_samples` and `top_swings` across both probes, and
-`summary(sensor)` includes counts by flag. Use `snapshot()` and `restore(records)` for JSON persistence.
-Timestamps are Unix seconds. Restore closes unfinished incidents as interrupted and prunes expired records.
-
-An abrupt change of at least 2 °C, a pending outlier or an invalid probe opens an incident. A return to
-within 1 °C of the starting value or a discarded excursion marks recovery. After ten seconds a persistent
-step is marked sustained once confirmation finishes. A short dropout can share an incident with its recovery
-spike. The filter decision and display effect are separate. Only samples discarded by the outlier check
-increment the rejected count. The median can also hide a spike.
-
-Rank each incident once by its largest raw range within 60 seconds, including the preceding reading.
-The tracker keeps smaller rejections and dropouts in the totals. Ties favor the newest incident.
-The noise flag uses a 30-second trend-adjusted window. Its initial thresholds are a scaled median absolute
-deviation of 0.5 °C for 5 seconds. Tune them with `TemperatureMonitoring(noise_threshold=..., noise_duration=...)`.
-Equipment changes describe observed timing. They cannot establish the cause of a disturbance.
+`TemperatureAnomalyTracker` counts incidents and ranks each probe's largest swings, including spikes hidden by smoothing.
+[Detect and report temperature anomalies](https://github.com/basghar/pyezgeyser/blob/main/docs/TEMPERATURE_ANOMALIES.md).
 
 ## Discovery
 
