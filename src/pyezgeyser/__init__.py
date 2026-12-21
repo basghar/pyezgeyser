@@ -1,5 +1,6 @@
 """Async client for ezGeyser water heaters over the local network: status, schedules and controls."""
 
+from .anomalies import TemperatureAnomaly, TemperatureAnomalyTracker, TemperatureMonitoring, TemperatureSummary
 from .client import GeyserClient, RequestLimiter, Resolver, default_limiter
 from .discovery import FoundGeyser, discover_mdns, probe, scan
 from .errors import GeyserCommandError, GeyserConnectionError, GeyserError, GeyserResponseError, RequestRefused
@@ -34,7 +35,7 @@ from .smoothing import (
     TemperatureSmoothing,
 )
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "CloudStatus",
@@ -64,9 +65,13 @@ __all__ = [
     "Schedule",
     "Smoothing",
     "TankSensor",
+    "TemperatureAnomaly",
+    "TemperatureAnomalyTracker",
     "TemperatureFilter",
+    "TemperatureMonitoring",
     "TemperaturePreset",
     "TemperatureSmoothing",
+    "TemperatureSummary",
     "TimerRequest",
     "WifiLevel",
     "WifiScanResult",

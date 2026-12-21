@@ -10,11 +10,14 @@ and a filter starts over after `stale_after` seconds without a reading.
 """
 
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, replace
+import logging
 import math
 import statistics
 import time
 
+from .anomalies import FilterObservation, IncidentDetector, TemperatureAnomaly, TemperatureMonitoring
 from .models import Diagnostics, LiveData, NetworkInfo, QuickStatus, TankSensor, WifiStatus
 
 
@@ -121,6 +124,7 @@ class _OutlierWindow:
         self.history: deque[tuple[float, float]] = deque()
         self.pending: list[tuple[float, float]] = []
         self._pending_direction = 0
+        self.rejected = 0
 
     def _direction(self, reading: float) -> int:
         # A steady ramp can move well away from the median without a sudden jump.
@@ -142,6 +146,7 @@ class _OutlierWindow:
         direction = self._direction(reading)
         if direction:
             if self._pending_direction != direction:
+                self.rejected += len(self.pending)
                 self.pending.clear()
                 self._pending_direction = direction
             if not self.pending or at > self.pending[-1][0]:
@@ -150,10 +155,21 @@ class _OutlierWindow:
                 return []
             accepted = self.pending
         else:
+            self.rejected += len(self.pending)
             accepted = [(at, reading)]
         self.pending = []
         self.history.extend(accepted)
         return accepted
+
+
+def _temperature_mode(settings: TemperatureSmoothing) -> str:
+    if not settings.smooth:
+        return "outlier_only" if settings.outlier_filter else "off"
+    if not settings.outlier_filter:
+        return "standard"
+    if settings.outlier_filter == OutlierFilter(min_deviation=1.5, confirmation_samples=8):
+        return "aggressive"
+    return "enhanced" if settings.outlier_filter == OutlierFilter() else "custom"
 
 
 class TemperatureFilter:
@@ -161,8 +177,11 @@ class TemperatureFilter:
 
     def __init__(self, settings: TemperatureSmoothing = TemperatureSmoothing()) -> None:
         self._settings = settings
+        self._mode = _temperature_mode(settings)
         self._window = _OutlierWindow(settings.outlier_filter) if settings.outlier_filter else None
         self._recent: deque[float] = deque(maxlen=settings.spike_window)
+        self._median: float | None = None
+        self._confirmed = False
         self._average: float | None = None
         self._published: float | None = None
         self._at = 0.0
@@ -172,6 +191,9 @@ class TemperatureFilter:
         """Add the reading taken at `at` (seconds, monotonic). `None` means the sensor is not OK: unknown at once."""
         elapsed = at - self._at
         window = self._window
+        self._confirmed = False
+        if window is not None:
+            window.rejected = len(window.pending) if reading is None else 0
         if elapsed > self._settings.stale_after or (
             (reading is None or self.value is None) and (window is None or elapsed > window.settings.dropout_tolerance)
         ):
@@ -186,7 +208,9 @@ class TemperatureFilter:
         if window is None:
             self._accept(reading, at)
         else:
-            for timestamp, sample in window.accept(reading, at):
+            accepted = window.accept(reading, at)
+            self._confirmed = len(accepted) > 1
+            for timestamp, sample in accepted:
                 self._accept(sample, timestamp)
         self.value = self._published
         return self.value
@@ -198,7 +222,7 @@ class TemperatureFilter:
             self._published = reading
             return
         self._recent.append(reading)
-        median = statistics.median(self._recent)
+        median = self._median = statistics.median(self._recent)
         if self._average is None:
             self._average = median
         else:
@@ -214,7 +238,18 @@ class TemperatureFilter:
         if self._window is not None:
             self._window.history.clear()
             self._window.pending.clear()
-        self._average = self._published = self.value = None
+        self._median = self._average = self._published = self.value = None
+
+    def _observation(self) -> FilterObservation:
+        window = self._window
+        return FilterObservation(
+            self._mode,
+            self.value,
+            self._median,
+            bool(window and window.pending),
+            self._confirmed,
+            window.rejected if window else 0,
+        )
 
 
 class RssiFilter:
@@ -253,7 +288,12 @@ class GeyserSmoother:
     Nothing else changes.
     """
 
-    def __init__(self, smoothing: Smoothing = Smoothing()) -> None:
+    def __init__(self, smoothing: Smoothing = Smoothing(), *, monitoring: TemperatureMonitoring | None = None) -> None:
+        self._monitoring = monitoring or TemperatureMonitoring()
+        self._listeners: list[Callable[[TemperatureAnomaly], None]] = []
+        self._detectors: dict[TankSensor, IncidentDetector] = {}
+        self._equipment: dict[str, bool] = {}
+        self._epoch: float | None = None
         self._smoothing = smoothing
         temperature, rssi = smoothing.temperature, smoothing.rssi
         self._top = TemperatureFilter(temperature) if temperature is not None else None
@@ -266,14 +306,63 @@ class GeyserSmoother:
         """The settings the filters use."""
         return self._smoothing
 
+    def add_anomaly_listener(self, listener: Callable[[TemperatureAnomaly], None]) -> Callable[[], None]:
+        """Observe per-sensor incidents synchronously. Call the returned function to unsubscribe."""
+        if not self._listeners:
+            self._detectors = {sensor: IncidentDetector(sensor, self._monitoring) for sensor in TankSensor}
+        self._listeners.append(listener)
+
+        def remove() -> None:
+            if listener in self._listeners:
+                self._listeners.remove(listener)
+            if not self._listeners:
+                self._detectors.clear()
+                self._equipment.clear()
+                self._epoch = None
+
+        return remove
+
+    def _notify(self, event: TemperatureAnomaly) -> None:
+        for listener in tuple(self._listeners):
+            try:
+                listener(event)
+            except Exception:
+                logging.getLogger(__name__).exception("Temperature anomaly listener failed")
+
+    def _temperatures(
+        self, top: float | None, bottom: float | None, at: float, status: QuickStatus | Diagnostics
+    ) -> tuple[float | None, float | None]:
+        readings = {TankSensor.TOP: top, TankSensor.BOTTOM: bottom}
+        changes: tuple[str, ...] = ()
+        if self._listeners:
+            if self._epoch is None:
+                self._epoch = time.time() - at
+            equipment = {key: getattr(status, key) for key in ("element1", "element2", "burner1", "burner2")}
+            changes = tuple(
+                f"{key}_{'on' if value else 'off'}"
+                for key, value in equipment.items()
+                if key in self._equipment and value != self._equipment[key]
+            )
+            self._equipment = equipment
+        for sensor, temperature in ((TankSensor.TOP, self._top), (TankSensor.BOTTOM, self._bottom)):
+            raw = readings[sensor]
+            if temperature:
+                readings[sensor] = temperature.update(raw, at)
+            if self._epoch is not None and sensor in self._detectors:
+                observation = (
+                    temperature._observation() if temperature else FilterObservation("off", raw, None, False, False, 0)
+                )
+                for event in self._detectors[sensor].observe(self._epoch + at, raw, observation, changes):
+                    self._notify(event)
+        return readings[TankSensor.TOP], readings[TankSensor.BOTTOM]
+
     def quick_status(self, status: QuickStatus, at: float | None = None) -> QuickStatus:
         """`status` with `top`, `bottom`, `current_temp` and `rssi` smoothed."""
         at = _now(at)
         rssi = self._rssi.update(status.rssi, at) if self._rssi is not None else status.rssi
-        if self._top is None or self._bottom is None:
+        top, bottom = self._temperatures(status.top_temperature, status.bottom_temperature, at, status)
+        if self._top is None:
             return replace(status, rssi=rssi)
-        top = self._top.update(status.top if status.top_ok else None, at)
-        bottom = self._bottom.update(status.bottom if status.bottom_ok else None, at)
         current = status.current_temp
         if current is not None:
             follows_top = status.main_sensor is TankSensor.TOP or (status.main_sensor is None and status.top_ok)
@@ -297,10 +386,11 @@ class GeyserSmoother:
         """`data` with `top_temp`, `bottom_temp`, `master_temp` and `rssi` smoothed."""
         at = _now(at)
         rssi = self._rssi.update(data.rssi, at) if self._rssi is not None else data.rssi
-        if self._top is None or self._bottom is None:
+        top, bottom = self._temperatures(
+            data.top_temp if data.top_valid else None, data.bottom_temp if data.bottom_valid else None, at, data
+        )
+        if self._top is None:
             return replace(data, rssi=rssi)
-        top = self._top.update(data.top_temp if data.top_valid else None, at)
-        bottom = self._bottom.update(data.bottom_temp if data.bottom_valid else None, at)
         return replace(
             data,
             top_temp=data.top_temp if top is None else top,
@@ -319,6 +409,11 @@ class GeyserSmoother:
 
     def reset(self) -> None:
         """Start every filter over, for example after the geyser restarted or was replaced."""
+        for detector in tuple(self._detectors.values()):
+            if event := detector.reset():
+                self._notify(event)
+        self._epoch = None
+        self._equipment.clear()
         for temperature in (self._top, self._bottom, self._live):
             if temperature is not None:
                 temperature.reset()

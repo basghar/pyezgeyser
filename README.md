@@ -192,6 +192,47 @@ An invalid sensor still reports unknown immediately and interrupts confirmation.
 can resume from its private history within three seconds of the last accepted reading. Longer faults, stale history
 and explicit resets start fresh. Use the original readings and sensor flags for diagnostics.
 
+### Temperature incidents
+
+Subscribe to a smoother to monitor both tank probes, including when temperature filtering is off.
+The tracker holds one rolling history per geyser. Use one smoother and tracker for each device.
+
+```python
+from pyezgeyser import GeyserSmoother, TankSensor, TemperatureAnomalyTracker
+
+tracker = TemperatureAnomalyTracker(retention_hours=24, window_seconds=60, threshold=2, top_count=3)
+smoother = GeyserSmoother(monitoring=tracker.monitoring)
+unsubscribe = smoother.add_anomaly_listener(tracker.record)
+
+# In the polling loop, pass each fresh status through once.
+display = smoother.quick_status(status)
+bottom = tracker.summary(TankSensor.BOTTOM)
+for swing in bottom.top_swings:
+    print(swing.sequence, swing.variation, swing.seconds_between_extremes, swing.decision)
+
+# When monitoring ends:
+unsubscribe()
+```
+
+Listeners receive immutable `TemperatureAnomaly` snapshots with phases `detected`, `updated` and `resolved`,
+keyed by incident ID. A listener runs synchronously, so keep any file or network I/O outside the callback.
+Both `quick_status` and `diagnostics` feed the same probe histories. A failed poll supplies no reading.
+The tracker exposes `total_incidents`, `rejected_samples` and `top_swings` across both probes, and
+`summary(sensor)` includes counts by flag. Use `snapshot()` and `restore(records)` for JSON persistence.
+Timestamps are Unix seconds. Restore closes unfinished incidents as interrupted and prunes expired records.
+
+An abrupt change of at least 2 °C, a pending outlier or an invalid probe opens an incident. A return to
+within 1 °C of the starting value or a discarded excursion marks recovery. After ten seconds a persistent
+step is marked sustained once confirmation finishes. A short dropout can share an incident with its recovery
+spike. The filter decision and display effect are separate. Only samples discarded by the outlier check
+increment the rejected count. The median can also hide a spike.
+
+Rank each incident once by its largest raw range within 60 seconds, including the preceding reading.
+The tracker keeps smaller rejections and dropouts in the totals. Ties favor the newest incident.
+The noise flag uses a 30-second trend-adjusted window. Its initial thresholds are a scaled median absolute
+deviation of 0.5 °C for 5 seconds. Tune them with `TemperatureMonitoring(noise_threshold=..., noise_duration=...)`.
+Equipment changes describe observed timing. They cannot establish the cause of a disturbance.
+
 ## Discovery
 
 ```python

@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
+### Added
+
+- Optional temperature anomaly listeners for top and bottom readings in all smoothing modes.
+- `TemperatureAnomalyTracker` groups incidents by ID, counts rejected samples, ranks the three largest
+  one-minute swings per probe over 24 hours and supports JSON snapshots for restart recovery.
+
 ## [0.3.0] - 2026-12-20
 
 ### Added
@@ -43,7 +51,8 @@ All notable changes to this project are documented here. The format is based on
 - Discovery: `probe`, `scan` of given candidates, and mDNS candidates with the `discovery` extra.
 - `pyezgeyser` command line tool.
 
-[Unreleased]: https://github.com/basghar/pyezgeyser/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/basghar/pyezgeyser/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/basghar/pyezgeyser/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/basghar/pyezgeyser/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/basghar/pyezgeyser/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/basghar/pyezgeyser/compare/v0.1.0...v0.2.0
